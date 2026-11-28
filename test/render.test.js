@@ -222,3 +222,23 @@ test("daily rows expand with details", () => {
   assert.ok(!/undefined|NaN/.test(open));
   assert.ok(summaryHtml(ctx, hours, days).startsWith("<ul"));
 });
+
+test("compact layout is complete and dense", async () => {
+  const { compactBodyHtml, microChart } = await import("../src/compact.js");
+  const hours = Array.from({ length: 24 }, (_, i) =>
+    hour(i, { precipitation_probability: i > 6 && i < 10 ? 70 : 0, wind_speed: 12, humidity: 70 }),
+  );
+  const days = Array.from({ length: 7 }, (_, i) => ({
+    datetime: new Date(NOW.valueOf() + i * 86400000).toISOString(),
+    condition: "sunny", temperature: 18 + i, templow: 8, precipitation_probability: i * 10,
+  }));
+  const state = { ...STATE, attributes: { ...STATE.attributes, humidity: 70, wind_speed: 12, wind_bearing: 200, uv_index: 3, pressure: 1012 } };
+  const html = compactBodyHtml({ ...ctx, stateObj: state }, hours, days, { show_summary: true, show_details: true, show_hourly: true, show_daily: true, days: 7 });
+  for (const part of ["c-summary", "c-metrics", "c-chart", "c-days"]) assert.match(html, new RegExp(`class="${part}"`));
+  assert.ok(!/undefined|NaN/.test(html));
+  assert.equal((html.match(/class="c-day[ "]/g) || []).length, 7);
+  // The daily high and low are labelled once each, never next to a duplicate tick.
+  const chart = microChart(ctx, hours);
+  assert.equal((chart.match(/class="ext"/g) || []).length, 2);
+  assert.equal((chart.match(/>21,5°<|>22°</g) || []).length, 1);
+});

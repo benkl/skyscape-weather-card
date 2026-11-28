@@ -1,0 +1,171 @@
+// Ultra-compact layout: maximum information per pixel.
+//
+//   summary line        "Rain likely from 15:00 (80 %) · Gusts up to 55 km/h around 20:00"
+//   metric strip        humidity · wind · UV · pressure · sunrise–sunset
+//   24 h micro-chart    temperature curve + precipitation bars, fits the width (no scrolling)
+//   day columns         day · icon · high/low · rain chance or amount
+//
+// Everything is plain HTML/SVG without animation; it adapts to the data the
+// weather integration provides.
+
+import { temperatureColor, uvBand } from "./colors.js";
+import { cardinal, dayKey, esc, formatClock, formatHour, formatNumber, formatTemperature, formatWeekday, toCelsius } from "./format.js";
+import { insights, isWet, smoothPath } from "./forecast.js";
+import { GLYPHS, weatherIcon } from "./icons.js";
+import { t } from "./i18n.js";
+import { isDaylight, sunTimes } from "./sun.js";
+
+const num = (v) => (v === undefined || v === null || Number.isNaN(Number(v)) ? null : Number(v));
+const arrow = (bearing) =>
+  bearing === null ? "" : GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(bearing + 180) % 360}deg)"`);
+
+/** Inline metric strip with the current conditions. */
+export function metricStrip(ctx) {
+  const { hass, stateObj } = ctx;
+  const a = stateObj.attributes;
+  const items = [];
+  const item = (glyph, label, value) =>
+    `<span class="m" title="${esc(label)}">${GLYPHS[glyph]}${value}</span>`;
+  if (num(a.humidity) !== null) items.push(item("humidity", t(hass, "humidity"), `${formatNumber(hass, a.humidity)}%`));
+  if (num(a.wind_speed) !== null) {
+    const gust = num(a.wind_gust_speed) !== null ? `–${formatNumber(hass, a.wind_gust_speed)}` : "";
+    items.push(
+      item(
+        "wind",
+        t(hass, "wind"),
+        `${arrow(num(a.wind_bearing))}${formatNumber(hass, a.wind_speed)}${gust}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, a.wind_bearing))}</small>`,
+      ),
+    );
+  }
+  if (num(a.uv_index) !== null) {
+    const band = uvBand(a.uv_index);
+    items.push(item("uv", t(hass, "uv"), `<i class="band" style="background:${band.color}"></i>${formatNumber(hass, a.uv_index)}`));
+  }
+  if (num(a.pressure) !== null) items.push(item("pressure", t(hass, "pressure"), `${formatNumber(hass, a.pressure)}<small>${esc(a.pressure_unit ?? "")}</small>`));
+  const sun = sunTimes(ctx.now, ctx.lat, ctx.lon);
+  if (sun.sunrise) {
+    items.push(
+      `<span class="m" title="${esc(`${t(hass, "sunrise")} – ${t(hass, "sunset")}`)}"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 6v3M5.6 9.6l1.8 1.8M18.4 9.6l-1.8 1.8"/></svg>${esc(formatClock(hass, sun.sunrise))}–${esc(formatClock(hass, sun.sunset))}</span>`,
+    );
+  }
+  return items.length ? `<div class="c-metrics">${items.join("")}</div>` : "";
+}
+
+/** 24-hour micro-chart that fits the card width. */
+export function microChart(ctx, hours) {
+  const { hass, stateObj, uid } = ctx;
+  const n = hours.length;
+  if (n < 3) return "";
+  const unit = stateObj.attributes.temperature_unit;
+  const W = 240;
+  const H = 38;
+  const temps = hours.map((h) => num(h.temperature));
+  const valid = temps.filter((v) => v !== null);
+  const min = Math.min(...valid);
+  const span = Math.max(1, Math.max(...valid) - min);
+  const x = (i) => ((i + 0.5) / n) * W;
+  const y = (v) => 13 + (1 - (v - min) / span) * 15;
+  const pts = temps.map((v, i) => [x(i), y(v ?? min)]);
+
+  const prob = hours.some((h) => num(h.precipitation_probability) !== null);
+  const amounts = hours.map((h) => num(h.precipitation) ?? 0);
+  const maxAmount = Math.max(1, ...amounts);
+  const rain = hours
+    .map((h, i) => {
+      const v = prob ? (num(h.precipitation_probability) ?? 0) / 100 : amounts[i] / maxAmount;
+      if (v <= 0) return "";
+      const bh = Math.max(1.5, v * 10);
+      const snow = /snow/.test(h.condition ?? "");
+      return `<rect x="${(x(i) - (W / n) * 0.3).toFixed(2)}" y="${(H - bh).toFixed(2)}" width="${((W / n) * 0.6).toFixed(2)}" height="${bh.toFixed(2)}" rx="0.6" fill="${snow ? "#8fb3d1" : "#5b9bd5"}" opacity="${isWet(h) ? 0.85 : 0.45}"/>`;
+    })
+    .join("");
+
+  const gid = `${uid}-mgrad`;
+  const stops = temps
+    .map((v, i) => `<stop offset="${(x(i) / W).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`)
+    .join("");
+
+  // Labels every few hours, plus the extremes.
+  const step = Math.max(1, Math.round(n / 6));
+  const hi = temps.indexOf(Math.max(...valid));
+  const lo = temps.indexOf(Math.min(...valid));
+  // Regular ticks; the high and low replace the nearest tick instead of crowding it.
+  const ticks = Array.from({ length: Math.ceil(n / step) }, (_, k) => k * step).filter((i) => i < n);
+  const labelled = new Set(ticks);
+  for (const ext of [hi, lo]) {
+    const near = ticks.find((i) => Math.abs(i - ext) < step / 2 + 0.5 && i !== hi && i !== lo);
+    if (near !== undefined) labelled.delete(near);
+    labelled.add(ext);
+  }
+  const tempLabels = [...labelled]
+    .filter((i) => i < n && temps[i] !== null)
+    .map(
+      (i) =>
+        `<span class="${i === hi || i === lo ? "ext" : ""}" style="left:${((x(i) / W) * 100).toFixed(2)}%;top:${((y(temps[i]) / H) * 100 - 30).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`,
+    )
+    .join("");
+  const times = ticks
+    .map(
+      (i) =>
+        `<span style="left:${((x(i) / W) * 100).toFixed(2)}%">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`,
+    )
+    .join("");
+  const icons = ticks
+    .map((i) => `<span style="left:${((x(i) / W) * 100).toFixed(2)}%">${weatherIcon(hours[i].condition, !isDaylight(new Date(hours[i].datetime), ctx.lat, ctx.lon))}</span>`)
+    .join("");
+
+  return `<div class="c-chart">
+      <div class="c-icons">${icons}</div>
+      <div class="c-plot">
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="${gid}" x1="0" x2="${W}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs>
+          ${rain}
+          <path d="${smoothPath(pts)}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div class="c-temps">${tempLabels}</div>
+      </div>
+      <div class="c-times">${times}</div>
+    </div>`;
+}
+
+/** Days as compact columns. */
+export function dayColumns(ctx, daily, count) {
+  const { hass, stateObj } = ctx;
+  const unit = stateObj.attributes.temperature_unit;
+  const todayKey = dayKey(hass, ctx.now);
+  const days = daily.filter((d) => dayKey(hass, new Date(d.datetime)) >= todayKey).slice(0, count);
+  if (!days.length) return "";
+  const cols = days
+    .map((d) => {
+      const date = new Date(d.datetime);
+      const isToday = dayKey(hass, date) === todayKey;
+      const p = num(d.precipitation_probability);
+      const amount = num(d.precipitation) ?? 0;
+      const rain = p !== null ? (p >= 10 ? `${formatNumber(hass, p)}%` : "") : amount > 0 ? formatNumber(hass, amount, amount < 10 ? 1 : 0) : "";
+      const high = num(d.temperature);
+      const low = num(d.templow);
+      return `<div class="c-day ${isToday ? "today" : ""}">
+          <span class="c-dname">${esc(isToday ? t(hass, "today") : formatWeekday(hass, date))}</span>
+          ${weatherIcon(d.condition, false)}
+          <span class="c-t"><b style="--c:${temperatureColor(toCelsius(high, unit))}">${formatTemperature(hass, high)}</b>${
+            low !== null ? `<span>${formatTemperature(hass, low)}</span>` : ""
+          }</span>
+          <span class="c-rain">${esc(rain)}</span>
+        </div>`;
+    })
+    .join("");
+  return `<div class="c-days" style="grid-template-columns:repeat(${days.length}, minmax(0, 1fr))">${cols}</div>`;
+}
+
+/** The whole compact body under the header band. */
+export function compactBodyHtml(ctx, hours, daily, config) {
+  const parts = [];
+  if (config.show_summary) {
+    const items = insights(ctx, hours, daily).slice(0, 2);
+    if (items.length) parts.push(`<div class="c-summary">${items.map((i) => esc(i.text)).join(" · ")}</div>`);
+  }
+  if (config.show_details) parts.push(metricStrip(ctx));
+  if (config.show_hourly && hours.length) parts.push(microChart(ctx, hours.slice(0, 24)));
+  if (config.show_daily && daily?.length) parts.push(dayColumns(ctx, daily, Math.min(config.days, 7)));
+  return parts.join("");
+}

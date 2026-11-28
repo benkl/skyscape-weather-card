@@ -35,6 +35,7 @@
   with times, gust and UV peaks, "Tomorrow 5° warmer"), current details, an hourly forecast with four tabs, and
   daily rows you can expand. Everything adapts to the data your weather integration provides.
 
+- 🗜️ **Ultra-compact layout.** `layout: compact` fits the scene band, summary, current metrics, a 24-hour chart and 7 days into about 290 px.
 - 🇩🇰 **Danish design.** Flat colours from a muted Nordic palette, single-silhouette shapes (merged cloud outlines, pines and round broadleaf trees, a falu-red house) and Swiss-style typography with tabular figures. Text switches automatically between ink and white so it stays readable on bright and dark skies.
 - 🌅 **Real sky lighting.** Dawn, day, dusk and night come from the actual sun position at your Home Assistant location. The sun and moon travel their arc in real time, and the moon shows its real phase.
 - 🌧️ **Calm motion.** Drifting clouds, layered rain, swaying snow, hail, lightning with sky flashes, fog banks and wind gusts. At night: twinkling stars, a shooting star and a warm window light.
@@ -47,7 +48,7 @@
 - 📅 **Daily forecast.** Each day shows the condition, a temperature range bar and a second line with chance of rain, amount, wind and UV.
   Tap a day for sunrise, sunset and day length on that date, every metric, and an hour-by-hour curve.
 - 🌍 **Localized.** English, German and French, including units, number formats, 12/24 h time and compass points. Condition names use Home Assistant's own translations.
-- ⚡ **Light on the machine.** It only animates `transform` and `opacity` on a few stacked layers, which the browser can hand to the GPU. Nothing is repainted per frame and there are no filters or masks. It's a single 89 KB file with no dependencies, it pauses off-screen and it respects *reduced motion*.
+- ⚡ **Light on the machine.** It only animates `transform` and `opacity` on a few stacked layers, which the browser can hand to the GPU. Nothing is repainted per frame and there are no filters or masks. It's a single 100 KB file with no dependencies, it pauses off-screen and it respects *reduced motion*.
 - 🧩 **Works with any weather integration:** Met.no, Open-Meteo, AccuWeather, OpenWeatherMap, Pirate Weather and others. Daily, twice-daily and hourly forecasts are all supported.
 
 ## Information panel
@@ -67,6 +68,31 @@
 
 Tabs, rows and tiles only appear when your integration provides the data. For example, Met.no has no
 probability or gusts, so the card shows amounts and wind speed instead.
+
+## Ultra-compact layout
+
+`layout: compact` packs the whole forecast into about 290 px for dense dashboards and wall tablets:
+
+![Ultra-compact layout: live Met.no data and German demo at night](docs/images/compact.png)
+
+| Row | Shows |
+| --- | --- |
+| **Scene band** (56 px) | Temperature, condition, location, high/low, feels-like on a thin strip of the live scene |
+| **Summary** | The two most important insights, e.g. "Rain likely from 3 PM (80 %) · High 21° at 3 PM, low 13° at 8 AM" |
+| **Metric strip** | Humidity, wind (arrow, speed, gusts, compass point), UV with level colour, pressure, sunrise–sunset |
+| **24-hour chart** | Temperature curve coloured by temperature, precipitation bars (chance or amount), icons and labels every few hours. High and low are marked. It fits the card width, so there's no scrolling. |
+| **Day columns** | Up to 7 days: icon, high (underlined in its temperature colour) and low, chance or amount of rain |
+
+```yaml
+type: custom:skyscape-weather-card
+entity: weather.forecast_home
+layout: compact
+# show_scene: false   # icon header instead of the scene band (288 px)
+```
+
+The `show_*` options also apply here, so you can drop rows you don't need.
+
+![Ultra-compact cards for every condition](docs/images/compact_gallery.png)
 
 ## Every condition, day and night
 
@@ -119,8 +145,9 @@ days: 7
 | --- | --- | --- |
 | `entity` | first weather entity | The weather entity to show. **Required.** |
 | `name` | your location's name | Text in the top-left corner. |
+| `layout` | `full` | `full` information panel, or `compact` for the ultra-compact layout. |
 | `show_scene` | `true` | The illustrated, animated scene. When `false`, a compact header with an icon is shown instead. |
-| `scene_height` | `160` | Height of the scene in pixels (110–280). |
+| `scene_height` | `160` (`56` in compact) | Height of the scene in pixels. |
 | `show_summary` | `true` | The plain-language summary of the coming hours. |
 | `animations` | `true` | Set to `false` for a still scene. It freezes mid-motion and doesn't go blank. |
 | `show_details` | `true` | Detail tiles and the sunrise/sunset arc. |
@@ -132,11 +159,6 @@ days: 7
 Tiles only appear for values your weather integration provides. Tabs switch the hourly chart, tapping
 a day expands it, and clicking the scene, summary or details opens Home Assistant's weather dialog.
 
-<details>
-<summary><b>Compact variant</b> (<code>show_scene: false</code>, <code>show_daily: false</code>)</summary>
-
-![Compact variant](docs/images/compact.png)
-</details>
 
 <details>
 <summary><b>Styling</b></summary>

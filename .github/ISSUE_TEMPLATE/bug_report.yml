@@ -7,7 +7,7 @@ body:
     attributes:
       label: Card version
       description: Shown in the browser console as "SKYSCAPE x.y.z".
-      placeholder: 1.2.0
+      placeholder: 1.3.0
     validations:
       required: true
   - type: input

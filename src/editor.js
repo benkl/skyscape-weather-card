@@ -18,6 +18,18 @@ export class SkyscapeWeatherCardEditor extends HTMLElement {
       { name: "entity", required: true, selector: { entity: { filter: { domain: "weather" } } } },
       { name: "name", selector: { text: {} } },
       {
+        name: "layout",
+        selector: {
+          select: {
+            mode: "box",
+            options: [
+              { value: "full", label: t(this._hass, "layout_full") },
+              { value: "compact", label: t(this._hass, "layout_compact") },
+            ],
+          },
+        },
+      },
+      {
         type: "grid",
         name: "",
         schema: [

@@ -131,7 +131,8 @@ async function render() {
   await customElements.whenDefined("skyscape-weather-card");
   const phase = document.getElementById("phase").value;
   const lang = document.getElementById("lang").value;
-  const full = document.getElementById("layout").value === "full";
+  const layout = document.getElementById("layout").value;
+  const full = layout !== "scene";
   const now = phaseTime(phase);
   const grid = document.getElementById("grid");
   grid.innerHTML = "";
@@ -140,7 +141,14 @@ async function render() {
     const card = document.createElement("skyscape-weather-card");
     card._now = () => now;
     card.dataset.condition = condition;
-    card.setConfig({ entity: "weather.demo", name: LABELS[lang][condition], show_details: full, show_hourly: full, show_daily: full });
+    card.setConfig({
+      entity: "weather.demo",
+      name: layout === "compact" ? "Munich" : LABELS[lang][condition],
+      layout: layout === "compact" ? "compact" : "full",
+      show_details: full,
+      show_hourly: full,
+      show_daily: full,
+    });
     grid.appendChild(card);
     card.hass = hassFor(condition, lang, now);
   }

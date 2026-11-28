@@ -1,6 +1,7 @@
 import { uvBand } from "./colors.js";
 import { sceneRecipe } from "./conditions.js";
 import { cardinal, dayKey, esc, formatClock, formatNumber, formatTemperature, toCelsius, toKmh } from "./format.js";
+import { compactBodyHtml } from "./compact.js";
 import { dailyHtml, hourlyHtml, summaryHtml, upcomingHours } from "./forecast.js";
 import { GLYPHS, weatherIcon } from "./icons.js";
 import { languageOf, t } from "./i18n.js";
@@ -8,7 +9,7 @@ import { arcPosition, inkText, renderScene, sceneKey } from "./scene.js";
 import { STYLES } from "./styles.js";
 import { celestialProgress, isDaylight, moonPhase, skyPhase, sunTimes } from "./sun.js";
 
-export const VERSION = "1.2.0";
+export const VERSION = "1.3.0";
 
 const FEATURE_DAILY = 1;
 const FEATURE_HOURLY = 2;
@@ -20,6 +21,7 @@ export const DEFAULTS = {
   show_hourly: true,
   show_daily: true,
   show_summary: true,
+  layout: "full",
   animations: true,
   scene_height: 160,
   hours: 24,
@@ -89,6 +91,9 @@ export class SkyscapeWeatherCard extends HTMLElement {
     if (!config) throw new Error("Invalid configuration");
     const previous = this._config?.entity;
     this._config = { ...DEFAULTS, ...config };
+    this._compact = this._config.layout === "compact";
+    // The compact band is short unless the user chose a height.
+    this._sceneHeight = Number(config.scene_height) || (this._compact ? 56 : DEFAULTS.scene_height);
     if (previous !== this._config.entity) this._resubscribe();
     this._sceneKey = undefined;
     this._render();
@@ -134,6 +139,7 @@ export class SkyscapeWeatherCard extends HTMLElement {
 
   getCardSize() {
     const c = this._config ?? DEFAULTS;
+    if (c.layout === "compact") return 3;
     return (c.show_scene ? 4 : 2) + (c.show_details ? 2 : 0) + (c.show_hourly ? 3 : 0) + (c.show_daily ? c.days : 0);
   }
 
@@ -275,6 +281,7 @@ export class SkyscapeWeatherCard extends HTMLElement {
     const card = root.querySelector("ha-card");
     const content = root.querySelector(".content");
     card.classList.toggle("still", !this._config.animations);
+    card.classList.toggle("compact", this._compact);
     if (this._visible === false) card.classList.add("paused");
 
     const hass = this._hass;
@@ -313,6 +320,20 @@ export class SkyscapeWeatherCard extends HTMLElement {
     const name = this._config.name || hass.config?.location_name || a.friendly_name || "";
     const label = this._conditionLabel(stateObj, stateObj.state);
 
+    if (!this._config.show_scene && this._compact) {
+      const { lat, lon } = this._location();
+      const feels = a.apparent_temperature;
+      top.innerHTML = `<div class="c-head clickable">
+          ${weatherIcon(stateObj.state, !isDaylight(this._now(), lat, lon))}
+          <span class="c-temp">${formatTemperature(hass, a.temperature)}</span>
+          <span class="c-cond"><b>${esc(label)}</b><small>${esc(name)}</small></span>
+          <span class="c-hl">${today ? esc(t(hass, "high_low", formatTemperature(hass, today.temperature), formatTemperature(hass, today.templow))) : ""}${
+            feels != null ? `<small>${esc(t(hass, "feels_like"))} ${formatTemperature(hass, feels)}</small>` : ""
+          }</span></div>`;
+      this._sceneKey = undefined;
+      return;
+    }
+
     if (!this._config.show_scene) {
       const { lat, lon } = this._location();
       top.innerHTML = `<div class="header clickable">
@@ -328,13 +349,23 @@ export class SkyscapeWeatherCard extends HTMLElement {
     const model = this._sceneModel(stateObj);
     const key = sceneKey(model);
     if (key !== this._sceneKey || !top.querySelector(".scene")) {
-      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""}" style="--skyscape-scene-height:${Number(this._config.scene_height) || 160}px">${renderScene(model)}
+      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""} ${this._compact ? "band" : ""}" style="--skyscape-scene-height:${this._sceneHeight}px">${renderScene(model)}
           <div class="overlay"></div></div>`;
       this._sceneKey = key;
     } else {
       this._placeCelestial();
     }
     const feels = a.apparent_temperature;
+    if (this._compact) {
+      top.querySelector(".overlay").innerHTML = `
+        <div class="ov-left"><span class="temp">${formatTemperature(hass, a.temperature)}</span>
+          <span class="stack"><span class="cond">${esc(label)}</span><span class="place">${esc(name)}</span></span></div>
+        <div class="ov-right">
+          ${today ? `<div>${esc(t(hass, "high_low", formatTemperature(hass, today.temperature), formatTemperature(hass, today.templow)))}</div>` : ""}
+          ${feels !== undefined && feels !== null ? `<div><span class="muted">${esc(t(hass, "feels_like"))}</span> ${formatTemperature(hass, feels)}</div>` : ""}
+        </div>`;
+      return;
+    }
     top.querySelector(".overlay").innerHTML = `
       <div class="ov-left">
         <div class="place">${esc(name)}</div>
@@ -358,6 +389,7 @@ export class SkyscapeWeatherCard extends HTMLElement {
     const ctx = this._ctx(stateObj);
     const hours = upcomingHours(this._forecast.hourly, ctx.now, c.hours);
     const daily = this._daily();
+    if (this._compact) return compactBodyHtml(ctx, upcomingHours(this._forecast.hourly, ctx.now, 24), daily, c);
     const parts = [];
     if (c.show_summary && (hours.length || daily?.length)) parts.push(summaryHtml(ctx, hours, daily));
     if (c.show_details) parts.push(this._detailsHtml(stateObj));

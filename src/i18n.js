@@ -61,6 +61,9 @@ export const STRINGS = {
     duration: "{0} h {1} min",
     cfg_show_summary: "Summary",
     cfg_scene_height: "Scene height (px)",
+    cfg_layout: "Layout",
+    layout_full: "Full",
+    layout_compact: "Ultra compact",
     cardinals: "N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSW,SW,WSW,W,WNW,NW,NNW",
   },
   de: {
@@ -123,6 +126,9 @@ export const STRINGS = {
     duration: "{0} Std. {1} Min.",
     cfg_show_summary: "Zusammenfassung",
     cfg_scene_height: "Szenenhöhe (px)",
+    cfg_layout: "Layout",
+    layout_full: "Vollständig",
+    layout_compact: "Ultrakompakt",
     cardinals: "N,NNO,NO,ONO,O,OSO,SO,SSO,S,SSW,SW,WSW,W,WNW,NW,NNW",
   },
   fr: {
@@ -185,6 +191,9 @@ export const STRINGS = {
     duration: "{0} h {1} min",
     cfg_show_summary: "Résumé",
     cfg_scene_height: "Hauteur de la scène (px)",
+    cfg_layout: "Disposition",
+    layout_full: "Complète",
+    layout_compact: "Ultra-compacte",
     cardinals: "N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO",
   },
 };

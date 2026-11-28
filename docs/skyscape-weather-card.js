@@ -254,6 +254,9 @@ var STRINGS = {
     duration: "{0} h {1} min",
     cfg_show_summary: "Summary",
     cfg_scene_height: "Scene height (px)",
+    cfg_layout: "Layout",
+    layout_full: "Full",
+    layout_compact: "Ultra compact",
     cardinals: "N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSW,SW,WSW,W,WNW,NW,NNW"
   },
   de: {
@@ -316,6 +319,9 @@ var STRINGS = {
     duration: "{0} Std. {1} Min.",
     cfg_show_summary: "Zusammenfassung",
     cfg_scene_height: "Szenenh\xF6he (px)",
+    cfg_layout: "Layout",
+    layout_full: "Vollst\xE4ndig",
+    layout_compact: "Ultrakompakt",
     cardinals: "N,NNO,NO,ONO,O,OSO,SO,SSO,S,SSW,SW,WSW,W,WNW,NW,NNW"
   },
   fr: {
@@ -378,6 +384,9 @@ var STRINGS = {
     duration: "{0} h {1} min",
     cfg_show_summary: "R\xE9sum\xE9",
     cfg_scene_height: "Hauteur de la sc\xE8ne (px)",
+    cfg_layout: "Disposition",
+    layout_full: "Compl\xE8te",
+    layout_compact: "Ultra-compacte",
     cardinals: "N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO"
   }
 };
@@ -1005,9 +1014,9 @@ function metaLine(ctx, d) {
     parts.push(`<span class="rain">${GLYPHS.humidity}${esc(bits.join(" \xB7 "))}</span>`);
   }
   if (num(d.wind_speed) !== null) {
-    const arrow = num(d.wind_bearing) !== null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(d.wind_bearing + 180) % 360}deg)"`) : "";
+    const arrow2 = num(d.wind_bearing) !== null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(d.wind_bearing + 180) % 360}deg)"`) : "";
     const gust = num(d.wind_gust_speed) !== null ? `\u2013${formatNumber(hass, d.wind_gust_speed)}` : "";
-    parts.push(`<span>${arrow}${esc(`${formatNumber(hass, d.wind_speed)}${gust} ${a.wind_speed_unit ?? ""}`.trim())}</span>`);
+    parts.push(`<span>${arrow2}${esc(`${formatNumber(hass, d.wind_speed)}${gust} ${a.wind_speed_unit ?? ""}`.trim())}</span>`);
   }
   if (num(d.uv_index) !== null) {
     const band = uvBand(d.uv_index);
@@ -1030,8 +1039,8 @@ function dayDetail(ctx, d, hourly) {
   if (num(d.precipitation_probability) !== null) tiles.push(tile2("humidity", t(hass, "probability"), `${formatNumber(hass, d.precipitation_probability)}<small>%</small>`));
   if (num(d.precipitation) !== null) tiles.push(tile2("humidity", t(hass, "precipitation"), `${formatNumber(hass, d.precipitation, d.precipitation < 10 ? 1 : 0)}<small>${esc(a.precipitation_unit ?? "")}</small>`));
   if (num(d.wind_speed) !== null) {
-    const arrow = num(d.wind_bearing) !== null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(d.wind_bearing + 180) % 360}deg)"`) : "";
-    tiles.push(tile2("wind", t(hass, "wind"), `${arrow}${formatNumber(hass, d.wind_speed)}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, d.wind_bearing))}</small>`));
+    const arrow2 = num(d.wind_bearing) !== null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(d.wind_bearing + 180) % 360}deg)"`) : "";
+    tiles.push(tile2("wind", t(hass, "wind"), `${arrow2}${formatNumber(hass, d.wind_speed)}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, d.wind_bearing))}</small>`));
   }
   if (num(d.wind_gust_speed) !== null) tiles.push(tile2("wind", t(hass, "gust_label"), `${formatNumber(hass, d.wind_gust_speed)}<small>${esc(a.wind_speed_unit ?? "")}</small>`));
   if (num(d.uv_index) !== null) {
@@ -1101,6 +1110,129 @@ function dailyHtml(ctx, daily, hourly, openKey, count) {
       </div>`;
   }).join("");
   return `<section class="daily">${rows}</section>`;
+}
+
+// src/compact.js
+var num2 = (v) => v === void 0 || v === null || Number.isNaN(Number(v)) ? null : Number(v);
+var arrow = (bearing) => bearing === null ? "" : GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(bearing + 180) % 360}deg)"`);
+function metricStrip(ctx) {
+  const { hass, stateObj } = ctx;
+  const a = stateObj.attributes;
+  const items = [];
+  const item = (glyph2, label, value) => `<span class="m" title="${esc(label)}">${GLYPHS[glyph2]}${value}</span>`;
+  if (num2(a.humidity) !== null) items.push(item("humidity", t(hass, "humidity"), `${formatNumber(hass, a.humidity)}%`));
+  if (num2(a.wind_speed) !== null) {
+    const gust = num2(a.wind_gust_speed) !== null ? `\u2013${formatNumber(hass, a.wind_gust_speed)}` : "";
+    items.push(
+      item(
+        "wind",
+        t(hass, "wind"),
+        `${arrow(num2(a.wind_bearing))}${formatNumber(hass, a.wind_speed)}${gust}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, a.wind_bearing))}</small>`
+      )
+    );
+  }
+  if (num2(a.uv_index) !== null) {
+    const band = uvBand(a.uv_index);
+    items.push(item("uv", t(hass, "uv"), `<i class="band" style="background:${band.color}"></i>${formatNumber(hass, a.uv_index)}`));
+  }
+  if (num2(a.pressure) !== null) items.push(item("pressure", t(hass, "pressure"), `${formatNumber(hass, a.pressure)}<small>${esc(a.pressure_unit ?? "")}</small>`));
+  const sun2 = sunTimes(ctx.now, ctx.lat, ctx.lon);
+  if (sun2.sunrise) {
+    items.push(
+      `<span class="m" title="${esc(`${t(hass, "sunrise")} \u2013 ${t(hass, "sunset")}`)}"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 6v3M5.6 9.6l1.8 1.8M18.4 9.6l-1.8 1.8"/></svg>${esc(formatClock(hass, sun2.sunrise))}\u2013${esc(formatClock(hass, sun2.sunset))}</span>`
+    );
+  }
+  return items.length ? `<div class="c-metrics">${items.join("")}</div>` : "";
+}
+function microChart(ctx, hours) {
+  const { hass, stateObj, uid } = ctx;
+  const n = hours.length;
+  if (n < 3) return "";
+  const unit = stateObj.attributes.temperature_unit;
+  const W2 = 240;
+  const H2 = 38;
+  const temps = hours.map((h) => num2(h.temperature));
+  const valid = temps.filter((v) => v !== null);
+  const min = Math.min(...valid);
+  const span = Math.max(1, Math.max(...valid) - min);
+  const x = (i) => (i + 0.5) / n * W2;
+  const y = (v) => 13 + (1 - (v - min) / span) * 15;
+  const pts = temps.map((v, i) => [x(i), y(v ?? min)]);
+  const prob = hours.some((h) => num2(h.precipitation_probability) !== null);
+  const amounts = hours.map((h) => num2(h.precipitation) ?? 0);
+  const maxAmount = Math.max(1, ...amounts);
+  const rain = hours.map((h, i) => {
+    const v = prob ? (num2(h.precipitation_probability) ?? 0) / 100 : amounts[i] / maxAmount;
+    if (v <= 0) return "";
+    const bh = Math.max(1.5, v * 10);
+    const snow = /snow/.test(h.condition ?? "");
+    return `<rect x="${(x(i) - W2 / n * 0.3).toFixed(2)}" y="${(H2 - bh).toFixed(2)}" width="${(W2 / n * 0.6).toFixed(2)}" height="${bh.toFixed(2)}" rx="0.6" fill="${snow ? "#8fb3d1" : "#5b9bd5"}" opacity="${isWet(h) ? 0.85 : 0.45}"/>`;
+  }).join("");
+  const gid = `${uid}-mgrad`;
+  const stops = temps.map((v, i) => `<stop offset="${(x(i) / W2).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`).join("");
+  const step = Math.max(1, Math.round(n / 6));
+  const hi = temps.indexOf(Math.max(...valid));
+  const lo = temps.indexOf(Math.min(...valid));
+  const ticks = Array.from({ length: Math.ceil(n / step) }, (_, k) => k * step).filter((i) => i < n);
+  const labelled = new Set(ticks);
+  for (const ext of [hi, lo]) {
+    const near = ticks.find((i) => Math.abs(i - ext) < step / 2 + 0.5 && i !== hi && i !== lo);
+    if (near !== void 0) labelled.delete(near);
+    labelled.add(ext);
+  }
+  const tempLabels = [...labelled].filter((i) => i < n && temps[i] !== null).map(
+    (i) => `<span class="${i === hi || i === lo ? "ext" : ""}" style="left:${(x(i) / W2 * 100).toFixed(2)}%;top:${(y(temps[i]) / H2 * 100 - 30).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`
+  ).join("");
+  const times = ticks.map(
+    (i) => `<span style="left:${(x(i) / W2 * 100).toFixed(2)}%">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`
+  ).join("");
+  const icons = ticks.map((i) => `<span style="left:${(x(i) / W2 * 100).toFixed(2)}%">${weatherIcon(hours[i].condition, !isDaylight(new Date(hours[i].datetime), ctx.lat, ctx.lon))}</span>`).join("");
+  return `<div class="c-chart">
+      <div class="c-icons">${icons}</div>
+      <div class="c-plot">
+        <svg viewBox="0 0 ${W2} ${H2}" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="${gid}" x1="0" x2="${W2}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs>
+          ${rain}
+          <path d="${smoothPath(pts)}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div class="c-temps">${tempLabels}</div>
+      </div>
+      <div class="c-times">${times}</div>
+    </div>`;
+}
+function dayColumns(ctx, daily, count) {
+  const { hass, stateObj } = ctx;
+  const unit = stateObj.attributes.temperature_unit;
+  const todayKey = dayKey(hass, ctx.now);
+  const days = daily.filter((d) => dayKey(hass, new Date(d.datetime)) >= todayKey).slice(0, count);
+  if (!days.length) return "";
+  const cols = days.map((d) => {
+    const date = new Date(d.datetime);
+    const isToday = dayKey(hass, date) === todayKey;
+    const p = num2(d.precipitation_probability);
+    const amount = num2(d.precipitation) ?? 0;
+    const rain = p !== null ? p >= 10 ? `${formatNumber(hass, p)}%` : "" : amount > 0 ? formatNumber(hass, amount, amount < 10 ? 1 : 0) : "";
+    const high = num2(d.temperature);
+    const low = num2(d.templow);
+    return `<div class="c-day ${isToday ? "today" : ""}">
+          <span class="c-dname">${esc(isToday ? t(hass, "today") : formatWeekday(hass, date))}</span>
+          ${weatherIcon(d.condition, false)}
+          <span class="c-t"><b style="--c:${temperatureColor(toCelsius(high, unit))}">${formatTemperature(hass, high)}</b>${low !== null ? `<span>${formatTemperature(hass, low)}</span>` : ""}</span>
+          <span class="c-rain">${esc(rain)}</span>
+        </div>`;
+  }).join("");
+  return `<div class="c-days" style="grid-template-columns:repeat(${days.length}, minmax(0, 1fr))">${cols}</div>`;
+}
+function compactBodyHtml(ctx, hours, daily, config) {
+  const parts = [];
+  if (config.show_summary) {
+    const items = insights(ctx, hours, daily).slice(0, 2);
+    if (items.length) parts.push(`<div class="c-summary">${items.map((i) => esc(i.text)).join(" \xB7 ")}</div>`);
+  }
+  if (config.show_details) parts.push(metricStrip(ctx));
+  if (config.show_hourly && hours.length) parts.push(microChart(ctx, hours.slice(0, 24)));
+  if (config.show_daily && daily?.length) parts.push(dayColumns(ctx, daily, Math.min(config.days, 7)));
+  return parts.join("");
 }
 
 // src/scene.js
@@ -1464,11 +1596,63 @@ ha-card { overflow: hidden; font-variant-numeric: tabular-nums; }
 .spark svg { width: 100%; height: 56px; display: block; }
 .spark-labels { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--secondary-text-color); }
 
+
+/* ---------- Ultra-compact layout ---------- */
+.compact .body { padding: 7px 12px 8px; gap: 6px; }
+.scene.band .overlay { padding: 6px 12px; align-items: center; }
+.scene.band .ov-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.scene.band .temp { font-size: 30px; margin: 0; letter-spacing: -0.03em; }
+.scene.band .stack { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.scene.band .cond { font-size: 13px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene.band .place { font-size: 10px; }
+.scene.band .ov-right { font-size: 11.5px; line-height: 1.4; white-space: nowrap; }
+
+.c-head { display: grid; grid-template-columns: 34px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 12px 0; }
+.c-head .wicon { width: 34px; height: 34px; }
+.c-temp { font-size: 30px; font-weight: 300; letter-spacing: -0.03em; line-height: 1; }
+.c-cond { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.c-cond b { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-cond small, .c-hl small { font-size: 10.5px; color: var(--secondary-text-color); }
+.c-hl { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; line-height: 1.3; white-space: nowrap; }
+
+.c-summary { font-size: 12px; line-height: 1.35; color: var(--primary-text-color); }
+.c-metrics { display: flex; flex-wrap: wrap; gap: 3px 11px; font-size: 12px; font-weight: 500; padding-bottom: 5px;
+  border-bottom: 1px solid var(--divider-color, rgba(127,127,127,0.18)); }
+.c-metrics .m { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.c-metrics .glyph { width: 13px; height: 13px; color: var(--secondary-text-color); }
+.c-metrics small { font-weight: 400; color: var(--secondary-text-color); font-size: 10.5px; margin-left: 2px; }
+.c-metrics .arrow { width: 11px; height: 11px; color: var(--primary-text-color); }
+.c-metrics .band { width: 6px; height: 6px; border-radius: 50%; margin-right: 1px; }
+
+.c-chart { position: relative; }
+.c-icons, .c-times, .c-temps { position: relative; }
+.c-icons { height: 17px; }
+.c-icons span, .c-times span, .c-temps span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.c-icons .wicon { width: 17px; height: 17px; }
+.c-plot { position: relative; height: 38px; }
+.c-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.c-temps { position: absolute; inset: 0; }
+.c-temps span { font-size: 10.5px; font-weight: 500; transform: translate(-50%, -50%); }
+.c-temps span.ext { font-weight: 700; }
+.c-times { height: 13px; margin-top: 1px; }
+.c-times span { font-size: 10px; color: var(--secondary-text-color); }
+
+.c-days { display: grid; gap: 2px; padding-top: 5px; border-top: 1px solid var(--divider-color, rgba(127,127,127,0.18)); }
+.c-day { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 2px 0; border-radius: 6px; }
+.c-day.today { background: var(--secondary-background-color, rgba(127,127,127,0.08)); }
+.c-dname { font-size: 10.5px; color: var(--secondary-text-color); white-space: nowrap; }
+.c-day.today .c-dname { color: var(--primary-text-color); font-weight: 600; }
+.c-day .wicon { width: 20px; height: 20px; }
+.c-t { display: flex; align-items: baseline; gap: 3px; font-size: 11px; line-height: 1.2; white-space: nowrap; }
+.c-t b { font-size: 12.5px; font-weight: 600; box-shadow: inset 0 -2px 0 var(--c); }
+.c-t span { color: var(--secondary-text-color); }
+.c-rain { font-size: 10px; color: #3f7fba; min-height: 11px; line-height: 1.1; }
+
 .wicon { display: block; overflow: visible; }
 `;
 
 // src/card.js
-var VERSION = "1.2.0";
+var VERSION = "1.3.0";
 var FEATURE_DAILY = 1;
 var FEATURE_HOURLY = 2;
 var FEATURE_TWICE_DAILY = 4;
@@ -1478,6 +1662,7 @@ var DEFAULTS = {
   show_hourly: true,
   show_daily: true,
   show_summary: true,
+  layout: "full",
   animations: true,
   scene_height: 160,
   hours: 24,
@@ -1539,6 +1724,8 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     if (!config) throw new Error("Invalid configuration");
     const previous = this._config?.entity;
     this._config = { ...DEFAULTS, ...config };
+    this._compact = this._config.layout === "compact";
+    this._sceneHeight = Number(config.scene_height) || (this._compact ? 56 : DEFAULTS.scene_height);
     if (previous !== this._config.entity) this._resubscribe();
     this._sceneKey = void 0;
     this._render();
@@ -1575,6 +1762,7 @@ var SkyscapeWeatherCard = class extends HTMLElement {
   }
   getCardSize() {
     const c = this._config ?? DEFAULTS;
+    if (c.layout === "compact") return 3;
     return (c.show_scene ? 4 : 2) + (c.show_details ? 2 : 0) + (c.show_hourly ? 3 : 0) + (c.show_daily ? c.days : 0);
   }
   getGridOptions() {
@@ -1696,6 +1884,7 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     const card = root.querySelector("ha-card");
     const content = root.querySelector(".content");
     card.classList.toggle("still", !this._config.animations);
+    card.classList.toggle("compact", this._compact);
     if (this._visible === false) card.classList.add("paused");
     const hass = this._hass;
     if (!hass) return;
@@ -1730,6 +1919,17 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     const today = daily?.find((d) => dayKey(hass, new Date(d.datetime)) === dayKey(hass, this._now()));
     const name = this._config.name || hass.config?.location_name || a.friendly_name || "";
     const label = this._conditionLabel(stateObj, stateObj.state);
+    if (!this._config.show_scene && this._compact) {
+      const { lat, lon } = this._location();
+      const feels2 = a.apparent_temperature;
+      top.innerHTML = `<div class="c-head clickable">
+          ${weatherIcon(stateObj.state, !isDaylight(this._now(), lat, lon))}
+          <span class="c-temp">${formatTemperature(hass, a.temperature)}</span>
+          <span class="c-cond"><b>${esc(label)}</b><small>${esc(name)}</small></span>
+          <span class="c-hl">${today ? esc(t(hass, "high_low", formatTemperature(hass, today.temperature), formatTemperature(hass, today.templow))) : ""}${feels2 != null ? `<small>${esc(t(hass, "feels_like"))} ${formatTemperature(hass, feels2)}</small>` : ""}</span></div>`;
+      this._sceneKey = void 0;
+      return;
+    }
     if (!this._config.show_scene) {
       const { lat, lon } = this._location();
       top.innerHTML = `<div class="header clickable">
@@ -1742,13 +1942,23 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     const model = this._sceneModel(stateObj);
     const key = sceneKey(model);
     if (key !== this._sceneKey || !top.querySelector(".scene")) {
-      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""}" style="--skyscape-scene-height:${Number(this._config.scene_height) || 160}px">${renderScene(model)}
+      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""} ${this._compact ? "band" : ""}" style="--skyscape-scene-height:${this._sceneHeight}px">${renderScene(model)}
           <div class="overlay"></div></div>`;
       this._sceneKey = key;
     } else {
       this._placeCelestial();
     }
     const feels = a.apparent_temperature;
+    if (this._compact) {
+      top.querySelector(".overlay").innerHTML = `
+        <div class="ov-left"><span class="temp">${formatTemperature(hass, a.temperature)}</span>
+          <span class="stack"><span class="cond">${esc(label)}</span><span class="place">${esc(name)}</span></span></div>
+        <div class="ov-right">
+          ${today ? `<div>${esc(t(hass, "high_low", formatTemperature(hass, today.temperature), formatTemperature(hass, today.templow)))}</div>` : ""}
+          ${feels !== void 0 && feels !== null ? `<div><span class="muted">${esc(t(hass, "feels_like"))}</span> ${formatTemperature(hass, feels)}</div>` : ""}
+        </div>`;
+      return;
+    }
     top.querySelector(".overlay").innerHTML = `
       <div class="ov-left">
         <div class="place">${esc(name)}</div>
@@ -1770,6 +1980,7 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     const ctx = this._ctx(stateObj);
     const hours = upcomingHours(this._forecast.hourly, ctx.now, c.hours);
     const daily = this._daily();
+    if (this._compact) return compactBodyHtml(ctx, upcomingHours(this._forecast.hourly, ctx.now, 24), daily, c);
     const parts = [];
     if (c.show_summary && (hours.length || daily?.length)) parts.push(summaryHtml(ctx, hours, daily));
     if (c.show_details) parts.push(this._detailsHtml(stateObj));
@@ -1788,31 +1999,31 @@ var SkyscapeWeatherCard = class extends HTMLElement {
   _detailsHtml(stateObj) {
     const hass = this._hass;
     const a = stateObj.attributes;
-    const num2 = (v, d = 0) => formatNumber(hass, v, d);
+    const num3 = (v, d = 0) => formatNumber(hass, v, d);
     const tiles = [];
     if (!this._config.show_scene && a.apparent_temperature != null) {
       tiles.push(this._tile("feels_like", formatTemperature(hass, a.apparent_temperature)));
     }
-    if (a.humidity != null) tiles.push(this._tile("humidity", `${num2(a.humidity)}<small>%</small>`));
+    if (a.humidity != null) tiles.push(this._tile("humidity", `${num3(a.humidity)}<small>%</small>`));
     if (a.wind_speed != null) {
-      const arrow = a.wind_bearing != null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(Number(a.wind_bearing) + 180) % 360}deg)"`) : "";
+      const arrow2 = a.wind_bearing != null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(Number(a.wind_bearing) + 180) % 360}deg)"`) : "";
       tiles.push(
         this._tile(
           "wind",
-          `${arrow}${num2(a.wind_speed)}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, a.wind_bearing))}</small>`
+          `${arrow2}${num3(a.wind_speed)}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, a.wind_bearing))}</small>`
         )
       );
     }
     if (a.uv_index != null) {
       const band = uvBand(a.uv_index);
       tiles.push(
-        this._tile("uv", `<i class="band" style="background:${band.color}"></i>${num2(a.uv_index)}<small>${esc(t(hass, band.key))}</small>`)
+        this._tile("uv", `<i class="band" style="background:${band.color}"></i>${num3(a.uv_index)}<small>${esc(t(hass, band.key))}</small>`)
       );
     }
-    if (a.pressure != null) tiles.push(this._tile("pressure", `${num2(a.pressure)}<small>${esc(a.pressure_unit ?? "")}</small>`));
-    if (a.visibility != null) tiles.push(this._tile("visibility", `${num2(a.visibility, 0)}<small>${esc(a.visibility_unit ?? "")}</small>`));
+    if (a.pressure != null) tiles.push(this._tile("pressure", `${num3(a.pressure)}<small>${esc(a.pressure_unit ?? "")}</small>`));
+    if (a.visibility != null) tiles.push(this._tile("visibility", `${num3(a.visibility, 0)}<small>${esc(a.visibility_unit ?? "")}</small>`));
     if (a.dew_point != null) tiles.push(this._tile("dew_point", formatTemperature(hass, a.dew_point)));
-    if (a.cloud_coverage != null) tiles.push(this._tile("clouds", `${num2(a.cloud_coverage)}<small>%</small>`));
+    if (a.cloud_coverage != null) tiles.push(this._tile("clouds", `${num3(a.cloud_coverage)}<small>%</small>`));
     return `<div class="details">${tiles.join("")}${this._sunHtml()}</div>`;
   }
   _sunHtml() {
@@ -1854,6 +2065,18 @@ var SkyscapeWeatherCardEditor = class extends HTMLElement {
     return [
       { name: "entity", required: true, selector: { entity: { filter: { domain: "weather" } } } },
       { name: "name", selector: { text: {} } },
+      {
+        name: "layout",
+        selector: {
+          select: {
+            mode: "box",
+            options: [
+              { value: "full", label: t(this._hass, "layout_full") },
+              { value: "compact", label: t(this._hass, "layout_compact") }
+            ]
+          }
+        }
+      },
       {
         type: "grid",
         name: "",
