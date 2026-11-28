@@ -5,7 +5,7 @@ import { CONDITIONS, sceneRecipe } from "../src/conditions.js";
 import { cardinal, seededRandom, toCelsius, toKmh } from "../src/format.js";
 import { STRINGS } from "../src/i18n.js";
 import { weatherIcon } from "../src/icons.js";
-import { renderScene, sceneKey } from "../src/scene.js";
+import { arcPosition, renderScene, sceneKey } from "../src/scene.js";
 import { CLOUDS, cloudPath, housePath, moonPath, pinePath, roundTreePath } from "../src/shapes.js";
 
 globalThis.HTMLElement ??= class {};
@@ -27,10 +27,12 @@ function balanced(svg) {
   return stack.length === 0;
 }
 
-test("every condition renders a clean scene in every phase", () => {
+test("every condition renders a clean scene in every phase, full and compact band", () => {
+  for (const band of [false, true])
   for (const condition of CONDITIONS) {
     for (const phase of PHASES) {
       const svg = renderScene({
+        band,
         uid: "t",
         condition,
         recipe: sceneRecipe(condition, { windKmh: 10, temperatureC: 3 }),
@@ -54,6 +56,20 @@ test("every condition renders a clean scene in every phase", () => {
       assert.ok(!svg.includes("__"), `${condition}/${phase} has an unreplaced placeholder`);
     }
   }
+});
+
+test("compact band: own 400×48 composition, sun and moon stay inside the strip", () => {
+  const model = (band) => ({ uid: "t", condition: "sunny", recipe: sceneRecipe("sunny"), phase: "day", body: "sun", progress: 0.5, moonPhase: 0.3, southern: false, windKmh: 40, windFromWest: false, label: "x", band });
+  const band = renderScene(model(true));
+  assert.ok(band.includes('viewBox="0 0 400 48"'));
+  assert.ok(!band.includes('viewBox="0 0 400 200"'));
+  assert.ok(renderScene(model(false)).includes('viewBox="0 0 400 200"'));
+  for (let p = 0; p <= 1; p += 0.1) {
+    const { x, y } = arcPosition(p, true);
+    assert.ok(y - 7 >= 0 && y + 7 <= 48, `body leaves the strip at ${p}`);
+    assert.ok(x >= 140 && x <= 330, "body stays between the overlay texts");
+  }
+  assert.notEqual(sceneKey(model(true)), sceneKey(model(false)));
 });
 
 test("scene recipes", () => {

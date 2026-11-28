@@ -9,7 +9,7 @@ import { arcPosition, inkText, renderScene, sceneKey } from "./scene.js";
 import { STYLES } from "./styles.js";
 import { celestialProgress, isDaylight, moonPhase, skyPhase, sunTimes } from "./sun.js";
 
-export const VERSION = "1.4.0";
+export const VERSION = "1.5.0";
 
 const FEATURE_DAILY = 1;
 const FEATURE_HOURLY = 2;
@@ -258,6 +258,8 @@ export class SkyscapeWeatherCard extends HTMLElement {
       // Meteorological bearing is where wind comes from; 180–360° blows east.
       windFromWest: Number(stateObj.attributes.wind_bearing ?? 0) % 360 > 180,
       label: esc(`${this._conditionLabel(stateObj, condition)}, ${formatTemperature(this._hass, stateObj.attributes.temperature)}`),
+      // the compact header is a short strip with its own composition (scene.js BAND)
+      band: this._compact && this._sceneHeight < 110,
     };
   }
 
@@ -267,7 +269,7 @@ export class SkyscapeWeatherCard extends HTMLElement {
     if (!stateObj || !el) return;
     const { lat, lon } = this._location();
     const { progress } = celestialProgress(this._now(), lat, lon);
-    const pos = arcPosition(progress);
+    const pos = arcPosition(progress, this._compact && this._sceneHeight < 110);
     el.setAttribute("transform", `translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`);
   }
 

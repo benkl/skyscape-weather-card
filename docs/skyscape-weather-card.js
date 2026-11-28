@@ -1150,7 +1150,7 @@ function microChart(ctx, hours) {
   if (n < 3) return "";
   const unit = stateObj.attributes.temperature_unit;
   const W2 = 240;
-  const H2 = 38;
+  const H = 38;
   const temps = hours.map((h) => num2(h.temperature));
   const valid = temps.filter((v) => v !== null);
   const min = Math.min(...valid);
@@ -1166,7 +1166,7 @@ function microChart(ctx, hours) {
     if (v <= 0) return "";
     const bh = Math.max(1.5, v * 10);
     const snow = /snow/.test(h.condition ?? "");
-    return `<rect x="${(x(i) - W2 / n * 0.3).toFixed(2)}" y="${(H2 - bh).toFixed(2)}" width="${(W2 / n * 0.6).toFixed(2)}" height="${bh.toFixed(2)}" rx="0.6" fill="${snow ? "#8fb3d1" : "#5b9bd5"}" opacity="${isWet(h) ? 0.85 : 0.45}"/>`;
+    return `<rect x="${(x(i) - W2 / n * 0.3).toFixed(2)}" y="${(H - bh).toFixed(2)}" width="${(W2 / n * 0.6).toFixed(2)}" height="${bh.toFixed(2)}" rx="0.6" fill="${snow ? "#8fb3d1" : "#5b9bd5"}" opacity="${isWet(h) ? 0.85 : 0.45}"/>`;
   }).join("");
   const gid = `${uid}-mgrad`;
   const stops = temps.map((v, i) => `<stop offset="${(x(i) / W2).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`).join("");
@@ -1181,7 +1181,7 @@ function microChart(ctx, hours) {
     labelled.add(ext);
   }
   const tempLabels = [...labelled].filter((i) => i < n && temps[i] !== null).map(
-    (i) => `<span class="${i === hi || i === lo ? "ext" : ""}" style="left:${(x(i) / W2 * 100).toFixed(2)}%;top:${(y(temps[i]) / H2 * 100 - 30).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`
+    (i) => `<span class="${i === hi || i === lo ? "ext" : ""}" style="left:${(x(i) / W2 * 100).toFixed(2)}%;top:${(y(temps[i]) / H * 100 - 30).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`
   ).join("");
   const times = ticks.map(
     (i) => `<span style="left:${(x(i) / W2 * 100).toFixed(2)}%">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`
@@ -1190,7 +1190,7 @@ function microChart(ctx, hours) {
   return `<div class="c-chart">
       <div class="c-icons">${icons}</div>
       <div class="c-plot">
-        <svg viewBox="0 0 ${W2} ${H2}" preserveAspectRatio="none" aria-hidden="true">
+        <svg viewBox="0 0 ${W2} ${H}" preserveAspectRatio="none" aria-hidden="true">
           <defs><linearGradient id="${gid}" x1="0" x2="${W2}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs>
           ${rain}
           <path d="${smoothPath(pts)}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
@@ -1237,12 +1237,70 @@ function compactBodyHtml(ctx, hours, daily, config) {
 
 // src/scene.js
 var W = 400;
-var H = 200;
-var VIEW = `viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"`;
 var f = (n) => Number(n).toFixed(1);
-function arcPosition(progress) {
+var FULL = {
+  h: 200,
+  arc: { x0: 40, dx: 320, y0: 132, rise: 94 },
+  body: 1,
+  backHill: "M0 138C52 126 96 128 142 133S232 119 286 121 368 132 400 128V200H0Z",
+  midHill: "M0 160C46 151 92 148 140 153S242 149 290 151 374 160 400 157V200H0Z",
+  frontHill: "M0 181C62 171 122 173 176 177S282 168 336 170 386 176 400 174V200H0Z",
+  trees: [
+    ["pine", 28, 156, 19],
+    ["round", 41, 155, 15],
+    ["pine", 52, 153, 23],
+    ["round", 232, 152, 16],
+    ["pine", 246, 150, 25],
+    ["pine", 259, 151, 18],
+    ["round", 356, 157, 14],
+    ["pine", 368, 158, 17]
+  ],
+  house: { x: 293, base: 174, w: 27, h: 24, win: [306, 162.5, 6.5, 6], halo: [309, 165.5, 9] },
+  ceiling: 26,
+  cloudBack: { scale: [0.62, 0.3], y: [6, 40] },
+  cloudFront: { scale: [0.95, 0.45], y: [16, 50] },
+  stars: { count: 22, y: 110 },
+  shoot: "M330 24l26-12",
+  bolt: { y: 34, s: 1 },
+  gust: { y: 70, row: 34, line: 22, s: 1 },
+  fog: [
+    [52, 22, 18],
+    [70, 26, 26]
+  ]
+};
+var BAND = {
+  h: 48,
+  arc: { x0: 160, dx: 130, y0: 34, rise: 22 },
+  body: 0.42,
+  backHill: "M0 37C52 34 96 35 142 36S232 32 286 33 368 36 400 35V48H0Z",
+  midHill: "M0 42C46 40 92 39 140 40.5S242 39 290 40 374 42 400 41.5V48H0Z",
+  frontHill: "M0 45.6C62 44.2 122 44.6 176 45.1S282 43.6 336 44 386 45 400 44.7V48H0Z",
+  trees: [
+    ["pine", 180, 40.6, 8],
+    ["round", 188, 40.4, 6],
+    ["pine", 196, 40.2, 9.5],
+    ["pine", 250, 40.6, 7],
+    ["round", 257, 41, 5.5]
+  ],
+  house: { x: 222, base: 45.2, w: 11, h: 9.6, win: [227.2, 40.3, 2.6, 2.4], halo: [228.5, 41.5, 4] },
+  ceiling: 9,
+  cloudBack: { scale: [0.22, 0.1], y: [-3, 9] },
+  cloudFront: { scale: [0.3, 0.14], y: [0, 14] },
+  stars: { count: 18, y: 30 },
+  shoot: "M296 9l16-7",
+  bolt: { y: 3, s: 0.5 },
+  gust: { y: 14, row: 10, line: 7, s: 0.55 },
+  fog: [
+    [34, 36, 18],
+    [58, 42, 26]
+  ]
+};
+var frameOf = (model) => model.band ? BAND : FULL;
+var viewOf = (fr) => `viewBox="0 0 ${W} ${fr.h}" preserveAspectRatio="xMidYMid slice"`;
+function arcPosition(progress, band = false) {
   const p = Math.min(1, Math.max(0, progress));
-  return { x: 40 + p * 320, y: 132 - Math.sin(p * Math.PI) * 94 };
+  const a = (band ? BAND : FULL).arc;
+  return { x: a.x0 + p * a.dx, y: a.y0 - Math.sin(p * Math.PI) * a.rise };
 }
 function sceneKey(model) {
   const r = model.recipe;
@@ -1254,7 +1312,8 @@ function sceneKey(model) {
     r.wind,
     Math.round(model.moonPhase * 28),
     model.southern,
-    model.windFromWest
+    model.windFromWest,
+    model.band ? "band" : "full"
   ].join("|");
 }
 function inkText(model) {
@@ -1263,65 +1322,63 @@ function inkText(model) {
 function celestial(model) {
   const { phase, recipe } = model;
   if (recipe.celestial <= 0.05) return "";
+  const k = frameOf(model).body;
   if (model.body === "moon") {
+    const r = 13 * Math.max(k, 0.46);
     return `<g opacity="${f(recipe.celestial)}">
-        <circle r="13" fill="#e9e4d4" opacity="0.14"/>
-        <path d="${moonPath(0, 0, 13, model.moonPhase, model.southern)}" fill="#efe9d8"/></g>`;
+        <circle r="${f(r * 1.7)}" fill="#e9e4d4" opacity="0.12"/>
+        <path d="${moonPath(0, 0, r, model.moonPhase, model.southern)}" fill="#efe9d8"/></g>`;
   }
   const low = phase !== "day";
   const disc = low ? "#f2a66b" : "#f4c552";
   return `<g opacity="${f(recipe.celestial)}">
-      <circle r="${low ? 34 : 30}" fill="${disc}" opacity="0.2"/>
-      <circle r="${low ? 17 : 15}" fill="${disc}"/></g>`;
+      <circle r="${f((low ? 34 : 30) * k)}" fill="${disc}" opacity="0.2"/>
+      <circle r="${f((low ? 17 : 15) * k)}" fill="${disc}"/></g>`;
 }
-var TREES = [
-  ["pine", 28, 156, 19],
-  ["round", 41, 155, 15],
-  ["pine", 52, 153, 23],
-  ["round", 232, 152, 16],
-  ["pine", 246, 150, 25],
-  ["pine", 259, 151, 18],
-  ["round", 356, 157, 14],
-  ["pine", 368, 158, 17]
-];
 function background(model, land) {
   const { uid, recipe, phase } = model;
+  const fr = frameOf(model);
   const [top, horizon] = skyGradient(phase, recipe.gloom, recipe.storm, recipe.fog);
-  const ceiling = recipe.overcast ? `<path d="${ceilingPath(seededRandom(`${model.condition}-deck`))}" fill="${cloudBackColor(recipe.tone, phase)}"/>` : "";
-  const trees = TREES.map(([kind, x, y, h]) => kind === "pine" ? pinePath(x, y, h) : roundTreePath(x, y, h)).join("");
-  return `<svg class="layer" ${VIEW} aria-hidden="true">
+  const ceiling = recipe.overcast ? `<path d="${ceilingPath(seededRandom(`${model.condition}-deck`), W, fr.ceiling)}" fill="${cloudBackColor(recipe.tone, phase)}"/>` : "";
+  const trees = fr.trees.map(([kind, x, y, h]) => kind === "pine" ? pinePath(x, y, h) : roundTreePath(x, y, h)).join("");
+  const pos = arcPosition(model.progress, model.band);
+  return `<svg class="layer" ${viewOf(fr)} aria-hidden="true">
     <defs><linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${horizon}"/></linearGradient></defs>
-    <rect width="${W}" height="${H}" fill="url(#${uid}-sky)"/>
-    <g id="${uid}-celestial" transform="translate(${f(arcPosition(model.progress).x)} ${f(arcPosition(model.progress).y)})">${celestial(model)}</g>
+    <rect width="${W}" height="${fr.h}" fill="url(#${uid}-sky)"/>
+    <g id="${uid}-celestial" transform="translate(${f(pos.x)} ${f(pos.y)})">${celestial(model)}</g>
     ${ceiling}
-    <path d="M0 138C52 126 96 128 142 133S232 119 286 121 368 132 400 128V200H0Z" fill="${land.back}"/>
-    <path d="M0 160C46 151 92 148 140 153S242 149 290 151 374 160 400 157V200H0Z" fill="${land.mid}"/>
+    <path d="${fr.backHill}" fill="${land.back}"/>
+    <path d="${fr.midHill}" fill="${land.mid}"/>
     <path d="${trees}" fill="${land.tree}"/>
-    ${recipe.exceptional ? `<rect width="${W}" height="${H}" fill="#c9533f" opacity="0.12"/>` : ""}
+    ${recipe.exceptional ? `<rect width="${W}" height="${fr.h}" fill="#c9533f" opacity="0.12"/>` : ""}
   </svg>`;
 }
-function foreground(land) {
-  const halo = land.lit ? `<circle cx="309" cy="165.5" r="9" fill="${land.window}" opacity="0.22"/>` : "";
-  return `<svg class="layer" ${VIEW} aria-hidden="true">
-    <path d="M0 181C62 171 122 173 176 177S282 168 336 170 386 176 400 174V200H0Z" fill="${land.front}"/>
-    <path d="${housePath(293, 174, 27, 24)}" fill="${land.house}"/>
-    ${halo}<rect x="306" y="162.5" width="6.5" height="6" rx="0.6" fill="${land.window}"/>
+function foreground(model, land) {
+  const fr = frameOf(model);
+  const { x, base, w, h, win, halo } = fr.house;
+  const glow = land.lit ? `<circle cx="${halo[0]}" cy="${halo[1]}" r="${halo[2]}" fill="${land.window}" opacity="0.22"/>` : "";
+  return `<svg class="layer" ${viewOf(fr)} aria-hidden="true">
+    <path d="${fr.frontHill}" fill="${land.front}"/>
+    <path d="${housePath(x, base, w, h)}" fill="${land.house}"/>
+    ${glow}<rect x="${win[0]}" y="${win[1]}" width="${win[2]}" height="${win[3]}" rx="${f(win[2] / 10)}" fill="${land.window}"/>
   </svg>`;
 }
 function clouds(model, rand, count, back) {
   const { recipe, phase } = model;
+  const fr = frameOf(model);
   const color = back ? cloudBackColor(recipe.tone, phase) : cloudColor(recipe.tone, phase);
   const shapes = Object.values(CLOUDS2);
+  const layer = back ? fr.cloudBack : fr.cloudFront;
   let out = "";
   for (let i = 0; i < count; i++) {
-    const scale = back ? 0.62 + rand() * 0.3 : 0.95 + rand() * 0.45;
-    const y = back ? 6 + rand() * 40 : 16 + rand() * 50;
+    const scale = layer.scale[0] + rand() * layer.scale[1];
+    const y = layer.y[0] + rand() * layer.y[1];
     const base = back ? 130 + rand() * 50 : 75 + rand() * 40;
     const duration = recipe.wind ? base / 3 : base;
     const delay = (i + rand() * 0.5) / count * duration;
     const path = cloudPath(shapes[Math.floor(rand() * shapes.length)], 200 - 60 * scale, y, scale);
-    out += `<svg class="layer l-drift" style="animation-duration:${f(duration)}s;animation-delay:-${f(delay)}s" ${VIEW} aria-hidden="true"><path d="${path}" fill="${color}"/></svg>`;
+    out += `<svg class="layer l-drift" style="animation-duration:${f(duration)}s;animation-delay:-${f(delay)}s" ${viewOf(fr)} aria-hidden="true"><path d="${path}" fill="${color}"/></svg>`;
   }
   return out;
 }
@@ -1382,39 +1439,42 @@ function stars(model, rand) {
   const { phase, recipe } = model;
   const base = phase === "night" ? Math.max(0, 1 - recipe.gloom * 1.5) : phase === "day" ? 0 : Math.max(0, 0.35 - recipe.gloom);
   if (base < 0.25) return "";
+  const fr = frameOf(model);
+  const k = model.band ? 0.8 : 1;
   return [0, 1].map((i) => {
     const dots = [];
-    for (let n = 0; n < 22; n++) dots.push([rand() * W, rand() * 110, 0.5 + rand() * 0.8]);
-    return `<svg class="layer l-twinkle" style="animation-duration:${i ? 4.7 : 3.3}s;animation-delay:-${i * 1.7}s" ${VIEW} aria-hidden="true"><path d="${dotsPath(dots)}" fill="#f4f1e6" fill-opacity="${f(base)}"/></svg>`;
+    for (let n = 0; n < fr.stars.count; n++) dots.push([rand() * W, rand() * fr.stars.y, (0.5 + rand() * 0.8) * k]);
+    return `<svg class="layer l-twinkle" style="animation-duration:${i ? 4.7 : 3.3}s;animation-delay:-${i * 1.7}s" ${viewOf(fr)} aria-hidden="true"><path d="${dotsPath(dots)}" fill="#f4f1e6" fill-opacity="${f(base)}"/></svg>`;
   }).join("");
 }
 function fog(model) {
   const color = model.phase === "night" ? "120,130,150" : "246,248,249";
-  return [
-    [52, 22, 18],
-    [70, 26, 26]
-  ].map(
+  return frameOf(model).fog.map(
     ([top, height, duration], i) => `<div class="fog-band" style="top:${top}%;height:${height}%;animation-duration:${duration}s;animation-delay:-${i * 7}s;background:linear-gradient(180deg, rgba(${color},0) 0%, rgba(${color},0.62) 45%, rgba(${color},0.62) 60%, rgba(${color},0) 100%)"></div>`
   ).join("");
 }
-function wind(rand) {
+function wind(model, rand) {
+  const fr = frameOf(model);
+  const g = fr.gust;
   return [0, 1].map((i) => {
     const strokes = [0, 1].map((n) => {
-      const y = 70 + i * 34 + n * 22 + rand() * 8;
+      const y = g.y + i * g.row + n * g.line + rand() * 8 * g.s;
       const x = 120 + rand() * 120;
-      return `M${f(x)} ${f(y)}c22-6 44 6 66 0s38-8 52-2c6 3 3 9-3 8-4-1-3-6 2-6`;
+      return `<path transform="translate(${f(x)} ${f(y)}) scale(${g.s})" d="M0 0c22-6 44 6 66 0s38-8 52-2c6 3 3 9-3 8-4-1-3-6 2-6"/>`;
     }).join("");
     const duration = 3.6 + rand() * 1.6;
-    return `<svg class="layer l-gust" style="animation-duration:${f(duration)}s;animation-delay:-${f(i * duration * 0.5)}s" ${VIEW} aria-hidden="true"><path d="${strokes}" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+    return `<svg class="layer l-gust" style="animation-duration:${f(duration)}s;animation-delay:-${f(i * duration * 0.5)}s" ${viewOf(fr)} aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="${f(1.4 / g.s)}" stroke-linecap="round">${strokes}</g></svg>`;
   }).join("");
 }
-function lightning(rand) {
+function lightning(model, rand) {
+  const fr = frameOf(model);
   const x = 110 + rand() * 180;
-  return `<svg class="layer l-bolt" ${VIEW} aria-hidden="true"><path d="${boltPath(x, 34)}" fill="#fff4cf"/></svg>
+  return `<svg class="layer l-bolt" ${viewOf(fr)} aria-hidden="true"><path d="${boltPath(x, fr.bolt.y, fr.bolt.s)}" fill="#fff4cf"/></svg>
     <div class="layer l-flash"></div>`;
 }
-function shootingStar() {
-  return `<svg class="layer l-shoot" ${VIEW} aria-hidden="true"><path d="M330 24l26-12" stroke="#f4f1e6" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+function shootingStar(model) {
+  const fr = frameOf(model);
+  return `<svg class="layer l-shoot" ${viewOf(fr)} aria-hidden="true"><path d="${fr.shoot}" stroke="#f4f1e6" stroke-width="${model.band ? 1 : 1.3}" stroke-linecap="round"/></svg>`;
 }
 function renderScene(model) {
   const { recipe, phase } = model;
@@ -1425,14 +1485,14 @@ function renderScene(model) {
   return `<div class="sky" role="img" aria-label="${model.label}">
     ${background(model, land)}
     ${stars(model, rand)}
-    ${phase === "night" && model.condition === "clear-night" ? shootingStar() : ""}
+    ${phase === "night" && model.condition === "clear-night" ? shootingStar(model) : ""}
     ${clouds(model, rand, backCount, true)}
     ${clouds(model, rand, frontCount, false)}
-    ${recipe.lightning ? lightning(rand) : ""}
+    ${recipe.lightning ? lightning(model, rand) : ""}
     ${precipitation(model, rand)}
-    ${foreground(land)}
+    ${foreground(model, land)}
     ${recipe.fog ? fog(model) : ""}
-    ${recipe.wind ? wind(rand) : ""}
+    ${recipe.wind ? wind(model, rand) : ""}
   </div>`;
 }
 
@@ -1545,11 +1605,14 @@ ha-card {
 // src/styles.js
 var STYLES = `${BENKL_CSS}
 :host { display: block; }
-ha-card { overflow: hidden; }
+/* Never clip ha-card: themes draw rim lights on its border (::after at inset -1px).
+   The scene clips itself to the card's top corners instead. */
 .clickable { cursor: pointer; }
 
 /* ---------- Scene: stacked layers, transform/opacity only ---------- */
-.scene { position: relative; height: var(--skyscape-scene-height, 160px); overflow: hidden; color: #fff; isolation: isolate; }
+.scene { position: relative; height: var(--skyscape-scene-height, 160px); overflow: hidden; color: #fff; isolation: isolate;
+  border-radius: calc(var(--ha-card-border-radius, 12px) - var(--ha-card-border-width, 1px))
+    calc(var(--ha-card-border-radius, 12px) - var(--ha-card-border-width, 1px)) 0 0; }
 .sky, .layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .l-drift, .p-fall, .p-wrap, .l-gust, .fog-band { will-change: transform; }
 
@@ -1766,7 +1829,7 @@ ha-card { overflow: hidden; }
 `;
 
 // src/card.js
-var VERSION = "1.4.0";
+var VERSION = "1.5.0";
 var FEATURE_DAILY = 1;
 var FEATURE_HOURLY = 2;
 var FEATURE_TWICE_DAILY = 4;
@@ -1976,7 +2039,9 @@ var SkyscapeWeatherCard = class extends HTMLElement {
       windKmh,
       // Meteorological bearing is where wind comes from; 180–360° blows east.
       windFromWest: Number(stateObj.attributes.wind_bearing ?? 0) % 360 > 180,
-      label: esc(`${this._conditionLabel(stateObj, condition)}, ${formatTemperature(this._hass, stateObj.attributes.temperature)}`)
+      label: esc(`${this._conditionLabel(stateObj, condition)}, ${formatTemperature(this._hass, stateObj.attributes.temperature)}`),
+      // the compact header is a short strip with its own composition (scene.js BAND)
+      band: this._compact && this._sceneHeight < 110
     };
   }
   _placeCelestial() {
@@ -1985,7 +2050,7 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     if (!stateObj || !el) return;
     const { lat, lon } = this._location();
     const { progress } = celestialProgress(this._now(), lat, lon);
-    const pos = arcPosition(progress);
+    const pos = arcPosition(progress, this._compact && this._sceneHeight < 110);
     el.setAttribute("transform", `translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`);
   }
   _render() {

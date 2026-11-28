@@ -4,11 +4,14 @@ import { BENKL_CSS } from "./benkl.js";
 
 export const STYLES = `${BENKL_CSS}
 :host { display: block; }
-ha-card { overflow: hidden; }
+/* Never clip ha-card: themes draw rim lights on its border (::after at inset -1px).
+   The scene clips itself to the card's top corners instead. */
 .clickable { cursor: pointer; }
 
 /* ---------- Scene: stacked layers, transform/opacity only ---------- */
-.scene { position: relative; height: var(--skyscape-scene-height, 160px); overflow: hidden; color: #fff; isolation: isolate; }
+.scene { position: relative; height: var(--skyscape-scene-height, 160px); overflow: hidden; color: #fff; isolation: isolate;
+  border-radius: calc(var(--ha-card-border-radius, 12px) - var(--ha-card-border-width, 1px))
+    calc(var(--ha-card-border-radius, 12px) - var(--ha-card-border-width, 1px)) 0 0; }
 .sky, .layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .l-drift, .p-fall, .p-wrap, .l-gust, .fog-band { will-change: transform; }
 
