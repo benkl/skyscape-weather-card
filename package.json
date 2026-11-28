@@ -1,0 +1,17 @@
+{
+  "name": "skyscape-weather-card",
+  "version": "1.0.0",
+  "description": "Animated, illustrated weather card for Home Assistant",
+  "type": "module",
+  "license": "MIT",
+  "author": "Benjamin Kleinert",
+  "repository": "github:benkl/skyscape-weather-card",
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --format=esm --target=es2021 --outfile=dist/skyscape-weather-card.js --legal-comments=none && cp dist/skyscape-weather-card.js docs/skyscape-weather-card.js",
+    "watch": "npm run build -- --watch",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

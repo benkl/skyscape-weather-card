@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skyscape weather card – demo</title>
+  <meta name="description" content="Live demo of the Skyscape animated weather card for Home Assistant, with every condition and time of day.">
+  <style>
+    :root {
+      --primary-text-color: #1c1f24; --secondary-text-color: #69717d; --divider-color: rgba(0,0,0,0.1);
+      --secondary-background-color: #f1f3f6; --card-background-color: #ffffff; --primary-color: #2f7fd0;
+      --page: #e9edf2; color-scheme: light;
+    }
+    :root.dark {
+      --primary-text-color: #e6e9ee; --secondary-text-color: #9aa3ae; --divider-color: rgba(255,255,255,0.1);
+      --secondary-background-color: #262a31; --card-background-color: #1c1f25; --primary-color: #61a8ec;
+      --page: #111317; color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Roboto, "Noto Sans", system-ui, -apple-system, sans-serif; background: var(--page);
+      color: var(--primary-text-color); -webkit-font-smoothing: antialiased; }
+    header { max-width: 1280px; margin: 0 auto; padding: 28px 20px 8px; display: flex; flex-wrap: wrap; gap: 16px;
+      align-items: center; justify-content: space-between; }
+    h1 { font-size: 24px; margin: 0; font-weight: 600; }
+    h1 small { display: block; font-size: 14px; font-weight: 400; color: var(--secondary-text-color); margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .controls select, .controls button, .controls a { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 10px;
+      border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color);
+      text-decoration: none; cursor: pointer; }
+    main { max-width: 1280px; margin: 0 auto; padding: 12px 20px 40px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; align-items: start; }
+    .note { color: var(--secondary-text-color); font-size: 13px; margin: 8px 0 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Skyscape weather card<small>Animated, illustrated weather for Home Assistant · demo data</small></h1>
+    <div class="controls">
+      <select id="phase" aria-label="Time of day">
+        <option value="day">☀️ Day</option><option value="dawn">🌅 Dawn</option>
+        <option value="dusk">🌇 Dusk</option><option value="night">🌙 Night</option>
+      </select>
+      <select id="lang" aria-label="Language">
+        <option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option>
+      </select>
+      <button id="theme" type="button">🌓 Theme</button>
+      <select id="layout" aria-label="Layout">
+        <option value="scene">Scene only</option><option value="full">Full card</option>
+      </select>
+      <a href="https://github.com/benkl/skyscape-weather-card">GitHub ↗</a>
+    </div>
+  </header>
+  <main>
+    <p class="note">Every Home Assistant weather condition, rendered by the real card with mocked entities. In Home Assistant the time of day follows your location's real sun position.</p>
+    <div class="grid" id="grid"></div>
+  </main>
+  <script type="module" src="demo.js"></script>
+</body>
+</html>

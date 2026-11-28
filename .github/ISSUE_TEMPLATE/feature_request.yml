@@ -1,0 +1,10 @@
+name: Feature request
+description: Ideas for new scenes, details or options
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
