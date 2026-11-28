@@ -225,6 +225,20 @@ cd docs && python3 -m http.server   # live demo at http://localhost:8000
 Translations live in `src/i18n.js`, and a test checks that every language is complete. PRs for more
 languages are welcome.
 
+## Part of the benkl cards
+
+Four Home Assistant cards that share one [design language](https://github.com/benkl/benkl-design): the same 4 px grid,
+seven type sizes and Nordic data colours, so they sit together on a dashboard.
+
+| Card | |
+| --- | --- |
+| **Skyscape** | Animated, illustrated weather with an hourly and daily information panel |
+| [Pollinator](https://github.com/benkl/pollinator) | Pollen forecast fused from up to six sources, with allergy risk |
+| [Hygrometer](https://github.com/benkl/hygrometer-card) | Temperature and humidity sparklines, one quiet row per room |
+| [Parcels](https://github.com/benkl/ha-parcels-17track) | 17TRACK parcels with status, notifications and an add form |
+
+[![The four benkl cards side by side](https://raw.githubusercontent.com/benkl/benkl-design/main/docs/images/gallery-light.png)](https://benkl.github.io/benkl-design/)
+
 ## License
 
 [MIT](LICENSE) © Benjamin Kleinert. All illustrations are original, generated in code.

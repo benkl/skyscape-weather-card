@@ -31,7 +31,7 @@ if (!window.customCards.some((c) => c.type === "skyscape-weather-card")) {
 }
 
 console.info(
-  `%c SKYSCAPE %c ${VERSION} `,
-  "background:#2f7fd0;color:#fff;border-radius:3px 0 0 3px",
-  "background:#ffc83d;color:#000;border-radius:0 3px 3px 0",
+  `%c benkl %c skyscape ${VERSION} `,
+  "background:#17222e;color:#fff;font-weight:600;border-radius:3px 0 0 3px",
+  "background:#e0b44f;color:#17222e;border-radius:0 3px 3px 0",
 );
