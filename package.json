@@ -9,7 +9,7 @@
   "scripts": {
     "build": "esbuild src/index.js --bundle --format=esm --target=es2021 --outfile=dist/skyscape-weather-card.js --legal-comments=none && cp dist/skyscape-weather-card.js docs/skyscape-weather-card.js",
     "watch": "npm run build -- --watch",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.js\""
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
