@@ -1,36 +1,27 @@
-import { temperatureColor, uvBand } from "./colors.js";
+import { uvBand } from "./colors.js";
 import { sceneRecipe } from "./conditions.js";
-import {
-  cardinal,
-  dayKey,
-  esc,
-  formatClock,
-  formatHour,
-  formatNumber,
-  formatTemperature,
-  formatWeekday,
-  toCelsius,
-  toKmh,
-} from "./format.js";
+import { cardinal, dayKey, esc, formatClock, formatNumber, formatTemperature, toCelsius, toKmh } from "./format.js";
+import { dailyHtml, hourlyHtml, summaryHtml, upcomingHours } from "./forecast.js";
 import { GLYPHS, weatherIcon } from "./icons.js";
 import { languageOf, t } from "./i18n.js";
 import { arcPosition, inkText, renderScene, sceneKey } from "./scene.js";
 import { STYLES } from "./styles.js";
 import { celestialProgress, isDaylight, moonPhase, skyPhase, sunTimes } from "./sun.js";
 
-export const VERSION = "1.1.0";
+export const VERSION = "1.2.0";
 
 const FEATURE_DAILY = 1;
 const FEATURE_HOURLY = 2;
 const FEATURE_TWICE_DAILY = 4;
-const HOUR_WIDTH = 54;
 
 export const DEFAULTS = {
   show_scene: true,
   show_details: true,
   show_hourly: true,
   show_daily: true,
+  show_summary: true,
   animations: true,
+  scene_height: 160,
   hours: 24,
   days: 7,
 };
@@ -58,21 +49,7 @@ export function mergeTwiceDaily(entries, keyOf) {
   }));
 }
 
-/** Smooth path through points (Catmull–Rom converted to cubic Béziers). */
-export function smoothPath(points) {
-  if (points.length < 2) return "";
-  let d = `M${points[0][0]} ${points[0][1]}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] ?? points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] ?? p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
-  }
-  return d;
-}
+export { smoothPath } from "./forecast.js";
 
 export class SkyscapeWeatherCard extends HTMLElement {
   constructor() {
@@ -82,7 +59,20 @@ export class SkyscapeWeatherCard extends HTMLElement {
     this._unsubs = [];
     this.attachShadow({ mode: "open" });
     this.shadowRoot.addEventListener("click", (ev) => {
-      if (ev.composedPath().some((el) => el.classList?.contains("clickable"))) this._moreInfo();
+      const path = ev.composedPath();
+      const tab = path.find((el) => el.dataset?.tab);
+      if (tab) {
+        this._metric = tab.dataset.tab;
+        this._render();
+        return;
+      }
+      const day = path.find((el) => el.dataset?.day);
+      if (day) {
+        this._openDay = this._openDay === day.dataset.day ? undefined : day.dataset.day;
+        this._render();
+        return;
+      }
+      if (path.some((el) => el.classList?.contains("clickable"))) this._moreInfo();
     });
   }
 
@@ -338,7 +328,7 @@ export class SkyscapeWeatherCard extends HTMLElement {
     const model = this._sceneModel(stateObj);
     const key = sceneKey(model);
     if (key !== this._sceneKey || !top.querySelector(".scene")) {
-      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""}">${renderScene(model)}
+      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""}" style="--skyscape-scene-height:${Number(this._config.scene_height) || 160}px">${renderScene(model)}
           <div class="overlay"></div></div>`;
       this._sceneKey = key;
     } else {
@@ -357,18 +347,26 @@ export class SkyscapeWeatherCard extends HTMLElement {
       </div>`;
   }
 
+  _ctx(stateObj) {
+    const { lat, lon } = this._location();
+    return { hass: this._hass, stateObj, now: this._now(), lat, lon, uid: this._uid };
+  }
+
   _bodyHtml(stateObj) {
     const c = this._config;
     const hass = this._hass;
+    const ctx = this._ctx(stateObj);
+    const hours = upcomingHours(this._forecast.hourly, ctx.now, c.hours);
+    const daily = this._daily();
     const parts = [];
+    if (c.show_summary && (hours.length || daily?.length)) parts.push(summaryHtml(ctx, hours, daily));
     if (c.show_details) parts.push(this._detailsHtml(stateObj));
     const waiting = this._supports?.size && !Object.keys(this._forecast).length;
     if ((c.show_hourly || c.show_daily) && waiting) {
       parts.push(`<div class="notice">${esc(t(hass, "loading_forecast"))}</div>`);
     }
-    if (c.show_hourly && this._forecast.hourly?.length) parts.push(this._hourlyHtml(stateObj));
-    const daily = this._daily();
-    if (c.show_daily && daily?.length) parts.push(this._dailyHtml(stateObj, daily));
+    if (c.show_hourly && hours.length) parts.push(hourlyHtml(ctx, hours, this._metric));
+    if (c.show_daily && daily?.length) parts.push(dailyHtml(ctx, daily, this._forecast.hourly, this._openDay, c.days));
     return parts.join("");
   }
 
@@ -433,109 +431,5 @@ export class SkyscapeWeatherCard extends HTMLElement {
         ${up ? `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="5" fill="#f0b94a"/>` : ""}
       </svg>
       <div class="time right">${esc(formatClock(hass, times.sunset))}<small>${esc(t(hass, "sunset"))}</small></div></div>`;
-  }
-
-  _hourlyHtml(stateObj) {
-    const hass = this._hass;
-    const now = this._now();
-    const { lat, lon } = this._location();
-    const unit = stateObj.attributes.temperature_unit;
-    const hours = this._forecast.hourly
-      .filter((h) => new Date(h.datetime) > new Date(now.valueOf() - 3600000))
-      .slice(0, this._config.hours);
-    if (!hours.length) return "";
-    const n = hours.length;
-    const width = n * HOUR_WIDTH;
-    const temps = hours.map((h) => Number(h.temperature));
-    const min = Math.min(...temps);
-    const max = Math.max(...temps);
-    const span = Math.max(1, max - min);
-    const points = temps.map((v, i) => [i * HOUR_WIDTH + HOUR_WIDTH / 2, 40 - ((v - min) / span) * 26]);
-    const gid = `${this._uid}-hgrad`;
-    const stops = temps
-      .map((v, i) => `<stop offset="${(points[i][0] / width).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`)
-      .join("");
-    const path = smoothPath(points);
-    const area = `${path} L${points[n - 1][0]} 52 L${points[0][0]} 52 Z`;
-
-    const cols = hours
-      .map((h, i) => {
-        const date = new Date(h.datetime);
-        const label = i === 0 && date <= now ? t(hass, "now") : formatHour(hass, date);
-        return `<div class="h-col ${i === 0 ? "now" : ""}"><div class="h-time">${esc(label)}</div>${weatherIcon(
-          h.condition,
-          !isDaylight(date, lat, lon),
-        )}</div>`;
-      })
-      .join("");
-
-    const prob = hours.some((h) => h.precipitation_probability != null);
-    const values = hours.map((h) => Number(prob ? (h.precipitation_probability ?? 0) : (h.precipitation ?? 0)));
-    const rainMax = prob ? 100 : Math.max(1, ...values);
-    const rain = values.some((v) => v > 0)
-      ? `<div class="h-rain" style="grid-template-columns:repeat(${n}, ${HOUR_WIDTH}px)">${values
-          .map((v) =>
-            v > 0
-              ? `<div><i style="height:${Math.max(2, (v / rainMax) * 16).toFixed(0)}px"></i><span>${
-                  prob ? `${formatNumber(hass, v)}%` : formatNumber(hass, v, v < 10 ? 1 : 0)
-                }</span></div>`
-              : "<div></div>",
-          )
-          .join("")}</div>`
-      : "";
-
-    return `<div class="clickable"><div class="hourly"><div class="h-track" style="width:${width}px">
-        <div class="h-cols" style="grid-template-columns:repeat(${n}, ${HOUR_WIDTH}px)">${cols}</div>
-        <svg class="h-curve" width="${width}" height="54" viewBox="0 0 ${width} 54" aria-hidden="true">
-          <defs><linearGradient id="${gid}" x1="0" x2="${width}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs>
-          <path d="${area}" fill="url(#${gid})" opacity="0.1"/>
-          <path d="${path}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round"/>
-          ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(1)}" r="2.4" fill="${temperatureColor(toCelsius(temps[i], unit))}"/><text x="${x}" y="${(y - 7).toFixed(1)}">${formatTemperature(hass, temps[i])}</text>`).join("")}
-        </svg>${rain}</div></div></div>`;
-  }
-
-  _dailyHtml(stateObj, daily) {
-    const hass = this._hass;
-    const unit = stateObj.attributes.temperature_unit;
-    const todayKey = dayKey(hass, this._now());
-    const days = daily.filter((d) => dayKey(hass, new Date(d.datetime)) >= todayKey).slice(0, this._config.days);
-    if (!days.length) return "";
-    const lows = days.map((d) => d.templow ?? d.temperature);
-    const highs = days.map((d) => d.temperature ?? d.templow);
-    const min = Math.min(...lows);
-    const max = Math.max(...highs);
-    const span = Math.max(1, max - min);
-    const current = stateObj.attributes.temperature;
-
-    const rows = days
-      .map((d, i) => {
-        const date = new Date(d.datetime);
-        const isToday = dayKey(hass, date) === todayKey;
-        const low = lows[i];
-        const high = highs[i];
-        const left = ((low - min) / span) * 100;
-        const right = ((high - min) / span) * 100;
-        const gradient = `linear-gradient(90deg, ${temperatureColor(toCelsius(low, unit))}, ${temperatureColor(toCelsius(high, unit))})`;
-        const dot =
-          isToday && current != null
-            ? `<i class="dot" style="left:${Math.min(100, Math.max(0, ((current - min) / span) * 100)).toFixed(1)}%"></i>`
-            : "";
-        const rainValue = d.precipitation_probability ?? d.precipitation;
-        const rain =
-          rainValue > 0
-            ? d.precipitation_probability != null
-              ? `${formatNumber(hass, rainValue)}%`
-              : `${formatNumber(hass, rainValue, rainValue < 10 ? 1 : 0)}<small>${esc(stateObj.attributes.precipitation_unit ?? "")}</small>`
-            : "";
-        return `<div class="d-row">
-          <div class="d-day">${esc(isToday ? t(hass, "today") : formatWeekday(hass, date))}</div>
-          ${weatherIcon(d.condition, false)}
-          <div class="d-rain">${rain}</div>
-          <div class="d-low">${d.templow != null ? formatTemperature(hass, low) : ""}</div>
-          <div class="d-bar"><div class="seg" style="left:${left.toFixed(1)}%;width:${Math.max(0, right - left).toFixed(1)}%;background:${gradient}"></div>${dot}</div>
-          <div class="d-high">${formatTemperature(hass, high)}</div></div>`;
-      })
-      .join("");
-    return `<div class="daily clickable">${rows}</div>`;
   }
 }

@@ -10,6 +10,7 @@ import { CLOUDS, cloudPath, housePath, moonPath, pinePath, roundTreePath } from 
 
 globalThis.HTMLElement ??= class {};
 const { mergeTwiceDaily, smoothPath } = await import("../src/card.js");
+const { availableMetrics, dailyHtml, hourlyHtml, insights, isWet, summaryHtml, upcomingHours } = await import("../src/forecast.js");
 
 const PHASES = ["day", "dawn", "dusk", "night"];
 
@@ -153,4 +154,71 @@ test("moon phases", () => {
   }
   // Full moon: terminator radius equals the disc radius.
   assert.match(moonPath(0, 0, 10, 0.5), /A10 10 0 0 \d 0 -10Z$/);
+});
+
+const HASS = {
+  locale: { language: "en", time_format: "24", time_zone: "server" },
+  config: { latitude: 48.1, longitude: 11.6, time_zone: "Europe/Berlin" },
+  formatEntityState: (s, v) => v ?? s.state,
+};
+const STATE = {
+  state: "rainy",
+  attributes: { temperature: 12, temperature_unit: "°C", wind_speed_unit: "km/h", precipitation_unit: "mm", pressure_unit: "hPa" },
+};
+const NOW = new Date("2026-04-01T08:00:00Z");
+const hour = (i, extra) => ({ datetime: new Date(NOW.valueOf() + i * 3600000).toISOString(), condition: "cloudy", temperature: 10 + i / 2, ...extra });
+const ctx = { hass: HASS, stateObj: STATE, now: NOW, lat: 48.1, lon: 11.6, uid: "t" };
+
+test("wet hours", () => {
+  assert.ok(isWet({ precipitation_probability: 70 }));
+  assert.ok(!isWet({ precipitation_probability: 20, precipitation: 0.1 }));
+  assert.ok(isWet({ precipitation: 0.4 }));
+  assert.ok(!isWet({ precipitation: 0 }));
+});
+
+test("insights describe rain, temperature range, wind and UV", () => {
+  const hours = Array.from({ length: 24 }, (_, i) =>
+    hour(i, { precipitation_probability: i >= 5 && i < 9 ? 80 : 5, wind_gust_speed: i === 10 ? 55 : 20, uv_index: i === 4 ? 7 : 2 }),
+  );
+  const days = [{ temperature: 12 }, { temperature: 17 }];
+  const text = insights(ctx, hours, days).map((i) => i.text).join(" | ");
+  assert.match(text, /Rain likely from 15 \(80 %\)/);
+  assert.match(text, /High 22° at 09 · low 10° at 10/);
+  assert.match(text, /Gusts up to 55 km\/h around 20/);
+  assert.match(text, /UV 7 \(High\) around 14/);
+  assert.match(text, /Tomorrow 5° warmer/);
+  const dry = insights(ctx, Array.from({ length: 12 }, (_, i) => hour(i, { precipitation: 0 })), []);
+  assert.match(dry[0].text, /Dry for the next 12 hours/);
+  const raining = insights(ctx, [hour(0, { precipitation: 2 }), hour(1, { precipitation: 1 }), hour(2, { precipitation: 0 })], []);
+  assert.match(raining[0].text, /Rain until about 12/);
+});
+
+test("hourly tabs appear only with data", () => {
+  assert.deepEqual(availableMetrics([hour(0)]), ["temperature"]);
+  const rich = [hour(0, { precipitation: 1, wind_speed: 10, humidity: 80 })];
+  assert.deepEqual(availableMetrics(rich), ["temperature", "precipitation", "wind", "details"]);
+  for (const metric of ["temperature", "precipitation", "wind", "details"]) {
+    const html = hourlyHtml(ctx, Array.from({ length: 6 }, (_, i) => hour(i, { precipitation: 1, precipitation_probability: 60, wind_speed: 10, wind_gust_speed: 20, wind_bearing: 90, humidity: 80, uv_index: 3, apparent_temperature: 8 })), metric);
+    assert.ok(!/undefined|NaN/.test(html), metric);
+    assert.match(html, new RegExp(`data-tab="${metric}"[^>]*class="active"`));
+  }
+  assert.equal(upcomingHours([hour(-3), hour(0), hour(1)], NOW, 10).length, 2);
+});
+
+test("daily rows expand with details", () => {
+  const days = Array.from({ length: 3 }, (_, i) => ({
+    datetime: new Date(NOW.valueOf() + i * 86400000).toISOString(),
+    condition: "rainy", temperature: 15 + i, templow: 7, precipitation: 3.2, precipitation_probability: 70,
+    wind_speed: 18, wind_bearing: 240, uv_index: 4, humidity: 80,
+  }));
+  const hours = Array.from({ length: 12 }, (_, i) => hour(i));
+  const closed = dailyHtml(ctx, days, hours, undefined, 7);
+  assert.equal((closed.match(/class="d-detail"/g) || []).length, 0);
+  assert.match(closed, /70%/);
+  const open = dailyHtml(ctx, days, hours, "2026-04-01", 7);
+  assert.equal((open.match(/class="d-detail"/g) || []).length, 1);
+  assert.match(open, /Day length/);
+  assert.match(open, /class="spark"/);
+  assert.ok(!/undefined|NaN/.test(open));
+  assert.ok(summaryHtml(ctx, hours, days).startsWith("<ul"));
 });

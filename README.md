@@ -2,7 +2,8 @@
 
 <p align="center">
   <b>An animated, illustrated weather card for Home Assistant.</b><br>
-  A live sky scene for the current weather, with details, an hourly temperature curve and a daily range forecast.
+  An information panel first: a plain-language summary, current details, tabbed hourly charts and expandable daily
+  forecasts, under a calm, animated sky scene.
 </p>
 
 <p align="center">
@@ -26,19 +27,46 @@
 
 ![Skyscape weather card in light and dark theme](docs/images/hero.png)
 
-<p align="center"><sub>Left: live Met.no data in Home Assistant 2026.10. Right: demo data in German, dark theme.</sub></p>
+<p align="center"><sub>Left: live Met.no data in Home Assistant 2026.10. Right: demo data in German, dark theme, with a day expanded.</sub></p>
 
 ## Highlights
+
+- 🧾 **Information first.** A summary in plain language ("Rain likely from 15:00 (80 %)", the day's high and low
+  with times, gust and UV peaks, "Tomorrow 5° warmer"), current details, an hourly forecast with four tabs, and
+  daily rows you can expand. Everything adapts to the data your weather integration provides.
 
 - 🇩🇰 **Danish design.** Flat colours from a muted Nordic palette, single-silhouette shapes (merged cloud outlines, pines and round broadleaf trees, a falu-red house) and Swiss-style typography with tabular figures. Text switches automatically between ink and white so it stays readable on bright and dark skies.
 - 🌅 **Real sky lighting.** Dawn, day, dusk and night come from the actual sun position at your Home Assistant location. The sun and moon travel their arc in real time, and the moon shows its real phase.
 - 🌧️ **Calm motion.** Drifting clouds, layered rain, swaying snow, hail, lightning with sky flashes, fog banks and wind gusts. At night: twinkling stars, a shooting star and a warm window light.
 - 📊 **Compact details.** Humidity, wind with direction arrow, UV index with a colour-coded level, pressure, visibility, dew point, cloud cover, and sunrise/sunset on a sun arc.
-- 🕐 **Hourly forecast.** A scrollable strip with flat icons (moon icons at night), a smooth temperature curve coloured by temperature, and precipitation bars.
-- 📅 **Daily forecast.** iOS-style temperature range bars on a shared scale, with a marker for the current temperature on today's row.
+- 🕐 **Hourly forecast with tabs:**
+  - **Temperature:** a curve coloured by temperature, plus feels-like.
+  - **Precipitation:** chance and amount, with snow shown in its own colour.
+  - **Wind:** speed, gusts and a direction arrow for every hour.
+  - **Details:** humidity, cloud cover, UV, feels-like, dew point and pressure.
+- 📅 **Daily forecast.** Each day shows the condition, a temperature range bar and a second line with chance of rain, amount, wind and UV.
+  Tap a day for sunrise, sunset and day length on that date, every metric, and an hour-by-hour curve.
 - 🌍 **Localized.** English, German and French, including units, number formats, 12/24 h time and compass points. Condition names use Home Assistant's own translations.
-- ⚡ **Light on the machine.** It only animates `transform` and `opacity` on a few stacked layers, which the browser can hand to the GPU. Nothing is repainted per frame and there are no filters or masks. It's a single 66 KB file with no dependencies, it pauses off-screen and it respects *reduced motion*.
+- ⚡ **Light on the machine.** It only animates `transform` and `opacity` on a few stacked layers, which the browser can hand to the GPU. Nothing is repainted per frame and there are no filters or masks. It's a single 89 KB file with no dependencies, it pauses off-screen and it respects *reduced motion*.
 - 🧩 **Works with any weather integration:** Met.no, Open-Meteo, AccuWeather, OpenWeatherMap, Pirate Weather and others. Daily, twice-daily and hourly forecasts are all supported.
+
+## Information panel
+
+![Hourly tabs: precipitation, wind and details](docs/images/tabs.png)
+
+| Part | Shows | Needs from the integration |
+| --- | --- | --- |
+| **Summary** | Next rain or snow (start, end or "dry for 24 h"), the day's high and low with times, gust or wind peak (from 30 km/h), UV peak (from 6), tomorrow vs. today | hourly or daily forecast |
+| **Details** | Humidity, wind, UV, pressure, visibility, dew point, cloud cover, sunrise and sunset | current attributes |
+| **Hourly · Temperature** | Temperature curve and feels-like | `temperature`, optionally `apparent_temperature` |
+| **Hourly · Precipitation** | Chance (%) and amount per hour | `precipitation_probability` and/or `precipitation` |
+| **Hourly · Wind** | Speed curve, gusts, direction arrow and compass point | `wind_speed`, optionally `wind_gust_speed`, `wind_bearing` |
+| **Hourly · Details** | Humidity, cloud cover, UV, feels-like, dew point, pressure | any of these |
+| **Daily row** | Condition, low and high on a shared scale, chance and amount of rain, wind range, UV | daily or twice-daily forecast |
+| **Expanded day** | Sunrise, sunset, day length, every metric, hour-by-hour curve | hourly data for that day, if available |
+
+Tabs, rows and tiles only appear when your integration provides the data. For example, Met.no has no
+probability or gusts, so the card shows amounts and wind speed instead.
 
 ## Every condition, day and night
 
@@ -92,15 +120,17 @@ days: 7
 | `entity` | first weather entity | The weather entity to show. **Required.** |
 | `name` | your location's name | Text in the top-left corner. |
 | `show_scene` | `true` | The illustrated, animated scene. When `false`, a compact header with an icon is shown instead. |
+| `scene_height` | `160` | Height of the scene in pixels (110–280). |
+| `show_summary` | `true` | The plain-language summary of the coming hours. |
 | `animations` | `true` | Set to `false` for a still scene. It freezes mid-motion and doesn't go blank. |
 | `show_details` | `true` | Detail tiles and the sunrise/sunset arc. |
-| `show_hourly` | `true` | The hourly strip with temperature curve and precipitation. |
-| `show_daily` | `true` | Daily rows with temperature range bars. |
+| `show_hourly` | `true` | The tabbed hourly forecast. |
+| `show_daily` | `true` | Daily rows. Tap one to expand it. |
 | `hours` | `24` | Number of hours in the hourly strip (6–48). |
 | `days` | `7` | Number of days in the daily forecast (3–10). |
 
-Tiles only appear for values your weather integration provides. Clicking any part of the card
-opens Home Assistant's weather dialog.
+Tiles only appear for values your weather integration provides. Tabs switch the hourly chart, tapping
+a day expands it, and clicking the scene, summary or details opens Home Assistant's weather dialog.
 
 <details>
 <summary><b>Compact variant</b> (<code>show_scene: false</code>, <code>show_daily: false</code>)</summary>
@@ -111,12 +141,8 @@ opens Home Assistant's weather dialog.
 <details>
 <summary><b>Styling</b></summary>
 
-The card uses your theme's colours. The scene height can be changed with
-[card-mod](https://github.com/thomasloven/lovelace-card-mod) or a theme variable:
-
-```yaml
-skyscape-scene-height: 220px
-```
+The card uses your theme's colours. Set `scene_height` to change the scene size, or `show_scene: false`
+for a pure information panel.
 </details>
 
 ## Design
@@ -147,13 +173,13 @@ and the [SVG performance notes in *Using SVG with CSS3 and HTML5*](https://oreil
 
 Measured on the demo page (15 cards, headless Chromium, 5 s):
 
-| | 1.0 | 1.1 |
+| | 1.0 | 1.2 |
 | --- | ---: | ---: |
-| Main-thread time | 1,760–3,225 ms | **351–367 ms** |
-| Style recalculation | 624–1,020 ms | **164–174 ms** |
-| Layout | 63–68 ms | **0 ms** |
-| DOM nodes | 2,053–2,578 | **614–692** |
-| Running animations | 630–1,093 | **93–108** |
+| Main-thread time, scenes only | 2,023–3,413 ms | **401–512 ms** |
+| Main-thread time, full cards with every panel | 4,488 ms | **370 ms** |
+| Style recalculation (full cards) | 943 ms | **36 ms** |
+| Layout (full cards) | 544 ms | **0 ms** |
+| Running animations (full cards) | 1,749 | **93** |
 
 ## How it works
 
@@ -169,7 +195,7 @@ Measured on the demo page (15 cards, headless Chromium, 5 s):
 
 ```bash
 npm install
-npm test          # unit tests (astronomy, merged shapes, scenes, layer budget, icons, translations)
+npm test          # unit tests (astronomy, shapes, scenes, layer budget, summary insights, panel, translations)
 npm run build     # bundles src/ → dist/skyscape-weather-card.js (and the demo copy)
 cd docs && python3 -m http.server   # live demo at http://localhost:8000
 ```

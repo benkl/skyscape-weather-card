@@ -230,6 +230,30 @@ var STRINGS = {
     cfg_days: "Days",
     card_name: "Skyscape weather",
     card_description: "Animated, illustrated weather with details, hourly and daily forecast.",
+    tab_temperature: "Temperature",
+    tab_precipitation: "Precipitation",
+    tab_wind: "Wind",
+    tab_details: "Details",
+    kind_rain: "Rain",
+    kind_snow: "Snow",
+    rain_from: "{0} likely from {1}",
+    rain_until: "{0} until about {1}",
+    rain_all: "{0} for the next {1} hours",
+    dry: "Dry for the next {0} hours",
+    temp_range: "High {0} at {1} \xB7 low {2} at {3}",
+    gusts_peak: "Gusts up to {0} around {1}",
+    wind_peak: "Wind up to {0} around {1}",
+    uv_peak: "UV {0} ({1}) around {2}",
+    tomorrow_warmer: "Tomorrow {0} warmer than today",
+    tomorrow_cooler: "Tomorrow {0} cooler than today",
+    precipitation: "Precipitation",
+    probability: "Chance of rain",
+    amount: "Amount",
+    gust_label: "Gusts",
+    day_length: "Day length",
+    duration: "{0} h {1} min",
+    cfg_show_summary: "Summary",
+    cfg_scene_height: "Scene height (px)",
     cardinals: "N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSW,SW,WSW,W,WNW,NW,NNW"
   },
   de: {
@@ -268,6 +292,30 @@ var STRINGS = {
     cfg_days: "Tage",
     card_name: "Skyscape-Wetter",
     card_description: "Animiertes, illustriertes Wetter mit Details, st\xFCndlicher und t\xE4glicher Vorhersage.",
+    tab_temperature: "Temperatur",
+    tab_precipitation: "Niederschlag",
+    tab_wind: "Wind",
+    tab_details: "Details",
+    kind_rain: "Regen",
+    kind_snow: "Schnee",
+    rain_from: "{0} wahrscheinlich ab {1}",
+    rain_until: "{0} bis etwa {1}",
+    rain_all: "{0} in den n\xE4chsten {1} Stunden",
+    dry: "Trocken in den n\xE4chsten {0} Stunden",
+    temp_range: "H\xF6chstwert {0} um {1} \xB7 Tiefstwert {2} um {3}",
+    gusts_peak: "B\xF6en bis {0} gegen {1}",
+    wind_peak: "Wind bis {0} gegen {1}",
+    uv_peak: "UV {0} ({1}) gegen {2}",
+    tomorrow_warmer: "Morgen {0} w\xE4rmer als heute",
+    tomorrow_cooler: "Morgen {0} k\xFChler als heute",
+    precipitation: "Niederschlag",
+    probability: "Regenwahrscheinlichkeit",
+    amount: "Menge",
+    gust_label: "B\xF6en",
+    day_length: "Tagesl\xE4nge",
+    duration: "{0} Std. {1} Min.",
+    cfg_show_summary: "Zusammenfassung",
+    cfg_scene_height: "Szenenh\xF6he (px)",
     cardinals: "N,NNO,NO,ONO,O,OSO,SO,SSO,S,SSW,SW,WSW,W,WNW,NW,NNW"
   },
   fr: {
@@ -306,6 +354,30 @@ var STRINGS = {
     cfg_days: "Jours",
     card_name: "M\xE9t\xE9o Skyscape",
     card_description: "M\xE9t\xE9o anim\xE9e et illustr\xE9e avec d\xE9tails, pr\xE9visions horaires et quotidiennes.",
+    tab_temperature: "Temp\xE9rature",
+    tab_precipitation: "Pr\xE9cipitations",
+    tab_wind: "Vent",
+    tab_details: "D\xE9tails",
+    kind_rain: "Pluie",
+    kind_snow: "Neige",
+    rain_from: "{0} probable \xE0 partir de {1}",
+    rain_until: "{0} jusqu'\xE0 environ {1}",
+    rain_all: "{0} pendant les {1} prochaines heures",
+    dry: "Sec pendant les {0} prochaines heures",
+    temp_range: "Max {0} \xE0 {1} \xB7 min {2} \xE0 {3}",
+    gusts_peak: "Rafales jusqu'\xE0 {0} vers {1}",
+    wind_peak: "Vent jusqu'\xE0 {0} vers {1}",
+    uv_peak: "UV {0} ({1}) vers {2}",
+    tomorrow_warmer: "Demain {0} de plus qu'aujourd'hui",
+    tomorrow_cooler: "Demain {0} de moins qu'aujourd'hui",
+    precipitation: "Pr\xE9cipitations",
+    probability: "Risque de pluie",
+    amount: "Quantit\xE9",
+    gust_label: "Rafales",
+    day_length: "Dur\xE9e du jour",
+    duration: "{0} h {1} min",
+    cfg_show_summary: "R\xE9sum\xE9",
+    cfg_scene_height: "Hauteur de la sc\xE8ne (px)",
     cardinals: "N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO"
   }
 };
@@ -608,6 +680,429 @@ var GLYPHS = {
   arrow: '<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 16-5-3.5L7 19z" fill="currentColor"/></svg>'
 };
 
+// src/sun.js
+var RAD = Math.PI / 180;
+var DAY_MS = 864e5;
+var J1970 = 2440588;
+var J2000 = 2451545;
+var J0 = 9e-4;
+var OBLIQUITY = RAD * 23.4397;
+var SUNRISE_ALTITUDE = -0.833 * RAD;
+var toJulian = (date) => date.valueOf() / DAY_MS - 0.5 + J1970;
+var fromJulian = (j) => new Date((j + 0.5 - J1970) * DAY_MS);
+var toDays = (date) => toJulian(date) - J2000;
+var solarMeanAnomaly = (d) => RAD * (357.5291 + 0.98560028 * d);
+function eclipticLongitude(m) {
+  const center = RAD * (1.9148 * Math.sin(m) + 0.02 * Math.sin(2 * m) + 3e-4 * Math.sin(3 * m));
+  const perihelion = RAD * 102.9372;
+  return m + center + perihelion + Math.PI;
+}
+var declination = (l) => Math.asin(Math.sin(OBLIQUITY) * Math.sin(l));
+var rightAscension = (l) => Math.atan2(Math.sin(l) * Math.cos(OBLIQUITY), Math.cos(l));
+var siderealTime = (d, lw) => RAD * (280.16 + 360.9856235 * d) - lw;
+function sunElevation(date, lat, lon) {
+  const lw = RAD * -lon;
+  const phi = RAD * lat;
+  const d = toDays(date);
+  const l = eclipticLongitude(solarMeanAnomaly(d));
+  const dec = declination(l);
+  const hourAngle = siderealTime(d, lw) - rightAscension(l);
+  const altitude = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hourAngle));
+  return altitude / RAD;
+}
+function sunTimes(date, lat, lon) {
+  const lw = RAD * -lon;
+  const phi = RAD * lat;
+  const d = toDays(date);
+  const n = Math.round(d - J0 - lw / (2 * Math.PI));
+  const ds = J0 + lw / (2 * Math.PI) + n;
+  const m = solarMeanAnomaly(ds);
+  const l = eclipticLongitude(m);
+  const dec = declination(l);
+  const jNoon = J2000 + ds + 53e-4 * Math.sin(m) - 69e-4 * Math.sin(2 * l);
+  const cosH = (Math.sin(SUNRISE_ALTITUDE) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+  const noon = fromJulian(jNoon);
+  if (cosH < -1) return { sunrise: null, sunset: null, noon, polar: "day" };
+  if (cosH > 1) return { sunrise: null, sunset: null, noon, polar: "night" };
+  const h = Math.acos(cosH);
+  const jSet = J2000 + (J0 + (h + lw) / (2 * Math.PI) + n) + 53e-4 * Math.sin(m) - 69e-4 * Math.sin(2 * l);
+  const jRise = jNoon - (jSet - jNoon);
+  return { sunrise: fromJulian(jRise), sunset: fromJulian(jSet), noon, polar: null };
+}
+function skyPhase(date, lat, lon) {
+  const elevation = sunElevation(date, lat, lon);
+  if (elevation >= 6) return "day";
+  if (elevation <= -6) return "night";
+  const later = sunElevation(new Date(date.valueOf() + 10 * 6e4), lat, lon);
+  return later > elevation ? "dawn" : "dusk";
+}
+var isDaylight = (date, lat, lon) => sunElevation(date, lat, lon) > -0.833;
+var SYNODIC_MONTH = 29.530588853;
+var KNOWN_NEW_MOON = Date.UTC(2e3, 0, 6, 18, 14);
+function moonPhase(date) {
+  const days = (date.valueOf() - KNOWN_NEW_MOON) / DAY_MS;
+  return (days / SYNODIC_MONTH % 1 + 1) % 1;
+}
+function celestialProgress(date, lat, lon) {
+  const today = sunTimes(date, lat, lon);
+  if (!today.sunrise || !today.sunset) return { body: today.polar === "day" ? "sun" : "moon", progress: 0.5 };
+  const t2 = date.valueOf();
+  if (t2 >= today.sunrise.valueOf() && t2 <= today.sunset.valueOf()) {
+    return { body: "sun", progress: (t2 - today.sunrise) / (today.sunset - today.sunrise) };
+  }
+  let start;
+  let end;
+  if (t2 > today.sunset.valueOf()) {
+    start = today.sunset.valueOf();
+    end = sunTimes(new Date(t2 + DAY_MS), lat, lon).sunrise?.valueOf() ?? start + 12 * 36e5;
+  } else {
+    start = sunTimes(new Date(t2 - DAY_MS), lat, lon).sunset?.valueOf() ?? t2 - 6 * 36e5;
+    end = today.sunrise.valueOf();
+  }
+  return { body: "moon", progress: Math.min(1, Math.max(0, (t2 - start) / (end - start))) };
+}
+
+// src/forecast.js
+var HOUR_WIDTH = 54;
+var HOUR = 36e5;
+var has = (items, key) => items.some((i) => i[key] !== void 0 && i[key] !== null);
+var num = (v) => v === void 0 || v === null || Number.isNaN(Number(v)) ? null : Number(v);
+var isSnow = (condition) => /snow/.test(condition ?? "");
+function smoothPath(points) {
+  if (points.length < 2) return "";
+  let d = `M${points[0][0]} ${points[0][1]}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] ?? points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] ?? p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+function isWet(hour) {
+  const p = num(hour.precipitation_probability);
+  const amount = num(hour.precipitation) ?? 0;
+  if (p !== null) return p >= 50 || amount >= 0.5;
+  return amount >= 0.2;
+}
+function upcomingHours(hourly, now, count) {
+  return (hourly ?? []).filter((h) => new Date(h.datetime) > new Date(now.valueOf() - HOUR)).slice(0, count);
+}
+function insights(ctx, hours, days) {
+  const { hass, stateObj } = ctx;
+  const a = stateObj.attributes;
+  const out = [];
+  const at = (h) => formatHour(hass, new Date(h.datetime));
+  if (hours.length) {
+    const kind = (h) => t(hass, isSnow(h.condition) ? "kind_snow" : "kind_rain");
+    if (isWet(hours[0])) {
+      const end = hours.findIndex((h) => !isWet(h));
+      out.push({
+        glyph: "humidity",
+        text: end > 0 ? t(hass, "rain_until", kind(hours[0]), at(hours[end])) : t(hass, "rain_all", kind(hours[0]), hours.length)
+      });
+    } else {
+      const start = hours.findIndex(isWet);
+      if (start > 0) {
+        const p = num(hours[start].precipitation_probability);
+        out.push({
+          glyph: "humidity",
+          text: t(hass, "rain_from", kind(hours[start]), at(hours[start])) + (p !== null ? ` (${formatNumber(hass, p)} %)` : "")
+        });
+      } else {
+        out.push({ glyph: "humidity", text: t(hass, "dry", hours.length) });
+      }
+    }
+    const temps = hours.filter((h) => num(h.temperature) !== null);
+    if (temps.length > 2) {
+      const hi = temps.reduce((m, h) => h.temperature > m.temperature ? h : m);
+      const lo = temps.reduce((m, h) => h.temperature < m.temperature ? h : m);
+      out.push({
+        glyph: "feels_like",
+        text: t(hass, "temp_range", formatTemperature(hass, hi.temperature), at(hi), formatTemperature(hass, lo.temperature), at(lo))
+      });
+    }
+    const gusty = has(hours, "wind_gust_speed");
+    const windKey = gusty ? "wind_gust_speed" : "wind_speed";
+    if (has(hours, windKey)) {
+      const peak = hours.reduce((m, h) => (num(h[windKey]) ?? 0) > (num(m[windKey]) ?? 0) ? h : m);
+      if (toKmh(peak[windKey], a.wind_speed_unit) >= 30) {
+        const speed = `${formatNumber(hass, peak[windKey])} ${a.wind_speed_unit ?? ""}`.trim();
+        out.push({ glyph: "wind", text: t(hass, gusty ? "gusts_peak" : "wind_peak", speed, at(peak)) });
+      }
+    }
+    if (has(hours, "uv_index")) {
+      const peak = hours.reduce((m, h) => (num(h.uv_index) ?? 0) > (num(m.uv_index) ?? 0) ? h : m);
+      if ((num(peak.uv_index) ?? 0) >= 6) {
+        out.push({
+          glyph: "uv",
+          text: t(hass, "uv_peak", formatNumber(hass, peak.uv_index), t(hass, uvBand(peak.uv_index).key), at(peak))
+        });
+      }
+    }
+  }
+  if (days?.length > 1 && num(days[0].temperature) !== null && num(days[1].temperature) !== null) {
+    const diff = days[1].temperature - days[0].temperature;
+    if (Math.abs(diff) >= 3) {
+      const delta = `${formatNumber(hass, Math.round(Math.abs(diff)))}\xB0`;
+      out.push({ glyph: "clouds", text: t(hass, diff > 0 ? "tomorrow_warmer" : "tomorrow_cooler", delta) });
+    }
+  }
+  return out;
+}
+function summaryHtml(ctx, hours, days) {
+  const items = insights(ctx, hours, days);
+  if (!items.length) return "";
+  return `<ul class="summary clickable">${items.map((i) => `<li>${GLYPHS[i.glyph]}<span>${esc(i.text)}</span></li>`).join("")}</ul>`;
+}
+var METRICS = ["temperature", "precipitation", "wind", "details"];
+function availableMetrics(hours) {
+  return METRICS.filter((m) => {
+    if (m === "temperature") return has(hours, "temperature");
+    if (m === "precipitation") return has(hours, "precipitation") || has(hours, "precipitation_probability");
+    if (m === "wind") return has(hours, "wind_speed") || has(hours, "wind_gust_speed");
+    return ["humidity", "cloud_coverage", "uv_index", "dew_point", "pressure", "apparent_temperature"].some((k) => has(hours, k));
+  });
+}
+function pointsFor(values, height, top, bottom) {
+  const valid = values.filter((v) => v !== null);
+  const min = Math.min(...valid);
+  const max = Math.max(...valid);
+  const span = Math.max(1, max - min);
+  return values.map((v, i) => [i * HOUR_WIDTH + HOUR_WIDTH / 2, v === null ? null : top + (1 - (v - min) / span) * (height - top - bottom)]);
+}
+function temperatureChart(ctx, hours) {
+  const { hass, stateObj, uid } = ctx;
+  const unit = stateObj.attributes.temperature_unit;
+  const width = hours.length * HOUR_WIDTH;
+  const temps = hours.map((h) => num(h.temperature));
+  const feels = hours.map((h) => num(h.apparent_temperature));
+  const showFeels = feels.some((v) => v !== null);
+  const all = showFeels ? [...temps, ...feels] : temps;
+  const valid = all.filter((v) => v !== null);
+  const min = Math.min(...valid);
+  const span = Math.max(1, Math.max(...valid) - min);
+  const y = (v) => 22 + (1 - (v - min) / span) * 38;
+  const pts = temps.map((v, i) => [i * HOUR_WIDTH + HOUR_WIDTH / 2, y(v ?? min)]);
+  const gid = `${uid}-tgrad`;
+  const stops = temps.map((v, i) => `<stop offset="${(pts[i][0] / width).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`).join("");
+  const line = smoothPath(pts);
+  const feelsLine = showFeels ? `<path d="${smoothPath(feels.map((v, i) => [pts[i][0], y(v ?? temps[i] ?? min)]))}" fill="none" stroke="var(--secondary-text-color)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"/>` : "";
+  return `<svg class="h-chart" width="${width}" height="70" viewBox="0 0 ${width} 70" aria-hidden="true">
+      <defs><linearGradient id="${gid}" x1="0" x2="${width}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs>
+      <path d="${line} L${pts[pts.length - 1][0]} 70 L${pts[0][0]} 70Z" fill="url(#${gid})" opacity="0.1"/>
+      ${feelsLine}
+      <path d="${line}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round"/>
+      ${pts.map(([x, py], i) => `<circle cx="${x}" cy="${py.toFixed(1)}" r="2.4" fill="${temperatureColor(toCelsius(temps[i], unit))}"/><text x="${x}" y="${(py - 7).toFixed(1)}">${formatTemperature(hass, temps[i])}</text>`).join("")}
+    </svg>${showFeels ? `<div class="h-row" style="grid-template-columns:repeat(${hours.length}, ${HOUR_WIDTH}px)">${feels.map((v) => `<span class="muted">${v === null ? "" : formatTemperature(hass, v)}</span>`).join("")}</div><div class="h-legend"><i class="dash"></i>${esc(t(hass, "feels_like"))}</div>` : ""}`;
+}
+function precipitationChart(ctx, hours) {
+  const { hass, stateObj } = ctx;
+  const unit = stateObj.attributes.precipitation_unit ?? "";
+  const prob = has(hours, "precipitation_probability");
+  const amounts = hours.map((h) => num(h.precipitation) ?? 0);
+  const maxAmount = Math.max(1, ...amounts);
+  const cols = hours.map((h, i) => {
+    const p = num(h.precipitation_probability);
+    const value = prob ? (p ?? 0) / 100 : amounts[i] / maxAmount;
+    const snow = isSnow(h.condition);
+    return `<div class="h-bar">
+          <span class="top">${prob ? p ? `${formatNumber(hass, p)}%` : "" : amounts[i] > 0 ? formatNumber(hass, amounts[i], amounts[i] < 10 ? 1 : 0) : ""}</span>
+          <i class="${snow ? "snow" : ""}" style="height:${Math.max(value > 0 ? 3 : 0, value * 46).toFixed(0)}px"></i>
+          <span class="bottom">${prob && amounts[i] > 0 ? formatNumber(hass, amounts[i], amounts[i] < 10 ? 1 : 0) : ""}</span>
+        </div>`;
+  }).join("");
+  const legend = prob ? `${esc(t(hass, "probability"))}${has(hours, "precipitation") ? ` \xB7 ${esc(t(hass, "amount"))} (${esc(unit)})` : ""}` : `${esc(t(hass, "amount"))} (${esc(unit)})`;
+  return `<div class="h-bars" style="grid-template-columns:repeat(${hours.length}, ${HOUR_WIDTH}px)">${cols}</div>
+    <div class="h-legend">${legend}</div>`;
+}
+function windChart(ctx, hours) {
+  const { hass, stateObj } = ctx;
+  const unit = stateObj.attributes.wind_speed_unit ?? "";
+  const width = hours.length * HOUR_WIDTH;
+  const speeds = hours.map((h) => num(h.wind_speed));
+  const gusts = hours.map((h) => num(h.wind_gust_speed));
+  const showGusts = gusts.some((v) => v !== null);
+  const valid = [...speeds, ...gusts].filter((v) => v !== null);
+  const max = Math.max(1, ...valid);
+  const y = (v) => 18 + (1 - v / max) * 40;
+  const pts = speeds.map((v, i) => [i * HOUR_WIDTH + HOUR_WIDTH / 2, y(v ?? 0)]);
+  const gustLine = showGusts ? `<path d="${smoothPath(gusts.map((v, i) => [pts[i][0], y(v ?? speeds[i] ?? 0)]))}" fill="none" stroke="var(--secondary-text-color)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"/>` : "";
+  const arrows = hours.map((h) => {
+    const bearing = num(h.wind_bearing);
+    return `<span>${bearing === null ? "" : GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(bearing + 180) % 360}deg)"`)}<small>${esc(cardinal(hass, bearing))}</small></span>`;
+  }).join("");
+  return `<svg class="h-chart" width="${width}" height="64" viewBox="0 0 ${width} 64" aria-hidden="true">
+      ${gustLine}
+      <path d="${smoothPath(pts)}" fill="none" stroke="var(--primary-text-color)" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+      ${pts.map(([x, py], i) => `<circle cx="${x}" cy="${py.toFixed(1)}" r="2.2" fill="var(--primary-text-color)"/><text x="${x}" y="${(py - 7).toFixed(1)}">${speeds[i] === null ? "" : formatNumber(hass, speeds[i])}</text>`).join("")}
+    </svg>
+    ${showGusts ? `<div class="h-row" style="grid-template-columns:repeat(${hours.length}, ${HOUR_WIDTH}px)">${gusts.map((v) => `<span class="muted">${v === null ? "" : formatNumber(hass, v)}</span>`).join("")}</div>` : ""}
+    <div class="h-row arrows" style="grid-template-columns:repeat(${hours.length}, ${HOUR_WIDTH}px)">${arrows}</div>
+    <div class="h-legend">${esc(t(hass, "wind"))} (${esc(unit)})${showGusts ? ` \xB7 <i class="dash"></i>${esc(t(hass, "gust_label"))}` : ""}</div>`;
+}
+function detailsTable(ctx, hours) {
+  const { hass, stateObj } = ctx;
+  const a = stateObj.attributes;
+  const rows = [
+    ["humidity", (h) => num(h.humidity) === null ? "" : `${formatNumber(hass, h.humidity)}%`],
+    ["clouds", (h) => num(h.cloud_coverage) === null ? "" : `${formatNumber(hass, h.cloud_coverage)}%`],
+    ["uv", (h) => num(h.uv_index) === null ? "" : formatNumber(hass, h.uv_index)],
+    ["feels_like", (h) => num(h.apparent_temperature) === null ? "" : formatTemperature(hass, h.apparent_temperature)],
+    ["dew_point", (h) => num(h.dew_point) === null ? "" : formatTemperature(hass, h.dew_point)],
+    ["pressure", (h) => num(h.pressure) === null ? "" : formatNumber(hass, h.pressure)]
+  ].filter(([, fn]) => hours.some((h) => fn(h) !== ""));
+  return rows.map(
+    ([key, fn]) => `<div class="h-label">${esc(t(hass, key))}${key === "pressure" ? ` (${esc(a.pressure_unit ?? "")})` : ""}</div>
+        <div class="h-row" style="grid-template-columns:repeat(${hours.length}, ${HOUR_WIDTH}px)">${hours.map((h) => {
+      const value = fn(h);
+      const band = key === "uv" && value !== "" ? uvBand(h.uv_index) : null;
+      return `<span>${band ? `<i class="band" style="background:${band.color}"></i>` : ""}${esc(value)}</span>`;
+    }).join("")}</div>`
+  ).join("");
+}
+function hourlyHtml(ctx, hours, metric) {
+  const { hass } = ctx;
+  if (!hours.length) return "";
+  const metrics = availableMetrics(hours);
+  const active = metrics.includes(metric) ? metric : metrics[0];
+  const now = ctx.now;
+  const tabs = metrics.length > 1 ? `<div class="tabs" role="tablist">${metrics.map(
+    (m) => `<button type="button" role="tab" data-tab="${m}" aria-selected="${m === active}" class="${m === active ? "active" : ""}">${esc(t(hass, `tab_${m}`))}</button>`
+  ).join("")}</div>` : "";
+  const cols = hours.map((h, i) => {
+    const date = new Date(h.datetime);
+    const label = i === 0 && date <= now ? t(hass, "now") : formatHour(hass, date);
+    return `<div class="h-col ${i === 0 ? "now" : ""}"><div class="h-time">${esc(label)}</div>${weatherIcon(
+      h.condition,
+      !isDaylight(date, ctx.lat, ctx.lon)
+    )}</div>`;
+  }).join("");
+  const body = active === "precipitation" ? precipitationChart(ctx, hours) : active === "wind" ? windChart(ctx, hours) : active === "details" ? detailsTable(ctx, hours) : temperatureChart(ctx, hours);
+  return `<section class="hourly-panel">${tabs}
+    <div class="hourly"><div class="h-track" style="width:${hours.length * HOUR_WIDTH}px">
+      <div class="h-cols" style="grid-template-columns:repeat(${hours.length}, ${HOUR_WIDTH}px)">${cols}</div>
+      ${body}
+    </div></div></section>`;
+}
+function formatDuration(hass, ms) {
+  const minutes = Math.round(ms / 6e4);
+  return t(hass, "duration", Math.floor(minutes / 60), String(minutes % 60).padStart(2, "0"));
+}
+function metaLine(ctx, d) {
+  const { hass, stateObj } = ctx;
+  const a = stateObj.attributes;
+  const parts = [];
+  const p = num(d.precipitation_probability);
+  const amount = num(d.precipitation);
+  if (p !== null || (amount ?? 0) > 0) {
+    const bits = [];
+    if (p !== null) bits.push(`${formatNumber(hass, p)}%`);
+    if ((amount ?? 0) > 0) bits.push(`${formatNumber(hass, amount, amount < 10 ? 1 : 0)} ${a.precipitation_unit ?? ""}`.trim());
+    parts.push(`<span class="rain">${GLYPHS.humidity}${esc(bits.join(" \xB7 "))}</span>`);
+  }
+  if (num(d.wind_speed) !== null) {
+    const arrow = num(d.wind_bearing) !== null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(d.wind_bearing + 180) % 360}deg)"`) : "";
+    const gust = num(d.wind_gust_speed) !== null ? `\u2013${formatNumber(hass, d.wind_gust_speed)}` : "";
+    parts.push(`<span>${arrow}${esc(`${formatNumber(hass, d.wind_speed)}${gust} ${a.wind_speed_unit ?? ""}`.trim())}</span>`);
+  }
+  if (num(d.uv_index) !== null) {
+    const band = uvBand(d.uv_index);
+    parts.push(`<span><i class="band" style="background:${band.color}"></i>UV ${esc(formatNumber(hass, d.uv_index))}</span>`);
+  }
+  return parts.join("");
+}
+function dayDetail(ctx, d, hourly) {
+  const { hass, stateObj } = ctx;
+  const a = stateObj.attributes;
+  const date = new Date(d.datetime);
+  const tiles = [];
+  const tile2 = (glyph2, label, value) => `<div class="tile">${GLYPHS[glyph2]}<div class="label">${esc(label)}</div><div class="value">${value}</div></div>`;
+  const sun2 = sunTimes(new Date(date.valueOf()), ctx.lat, ctx.lon);
+  if (sun2.sunrise) {
+    tiles.push(tile2("uv", t(hass, "sunrise"), esc(formatClock(hass, sun2.sunrise))));
+    tiles.push(tile2("uv", t(hass, "sunset"), esc(formatClock(hass, sun2.sunset))));
+    tiles.push(tile2("clouds", t(hass, "day_length"), esc(formatDuration(hass, sun2.sunset - sun2.sunrise))));
+  }
+  if (num(d.precipitation_probability) !== null) tiles.push(tile2("humidity", t(hass, "probability"), `${formatNumber(hass, d.precipitation_probability)}<small>%</small>`));
+  if (num(d.precipitation) !== null) tiles.push(tile2("humidity", t(hass, "precipitation"), `${formatNumber(hass, d.precipitation, d.precipitation < 10 ? 1 : 0)}<small>${esc(a.precipitation_unit ?? "")}</small>`));
+  if (num(d.wind_speed) !== null) {
+    const arrow = num(d.wind_bearing) !== null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(d.wind_bearing + 180) % 360}deg)"`) : "";
+    tiles.push(tile2("wind", t(hass, "wind"), `${arrow}${formatNumber(hass, d.wind_speed)}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, d.wind_bearing))}</small>`));
+  }
+  if (num(d.wind_gust_speed) !== null) tiles.push(tile2("wind", t(hass, "gust_label"), `${formatNumber(hass, d.wind_gust_speed)}<small>${esc(a.wind_speed_unit ?? "")}</small>`));
+  if (num(d.uv_index) !== null) {
+    const band = uvBand(d.uv_index);
+    tiles.push(tile2("uv", t(hass, "uv"), `<i class="band" style="background:${band.color}"></i>${formatNumber(hass, d.uv_index)}<small>${esc(t(hass, band.key))}</small>`));
+  }
+  if (num(d.humidity) !== null) tiles.push(tile2("humidity", t(hass, "humidity"), `${formatNumber(hass, d.humidity)}<small>%</small>`));
+  if (num(d.cloud_coverage) !== null) tiles.push(tile2("clouds", t(hass, "clouds"), `${formatNumber(hass, d.cloud_coverage)}<small>%</small>`));
+  if (num(d.apparent_temperature) !== null) tiles.push(tile2("feels_like", t(hass, "feels_like"), formatTemperature(hass, d.apparent_temperature)));
+  if (num(d.dew_point) !== null) tiles.push(tile2("dew_point", t(hass, "dew_point"), formatTemperature(hass, d.dew_point)));
+  if (num(d.pressure) !== null) tiles.push(tile2("pressure", t(hass, "pressure"), `${formatNumber(hass, d.pressure)}<small>${esc(a.pressure_unit ?? "")}</small>`));
+  const key = dayKey(hass, date);
+  const hours = (hourly ?? []).filter((h) => dayKey(hass, new Date(h.datetime)) === key);
+  let spark = "";
+  if (hours.length >= 4) {
+    const unit = a.temperature_unit;
+    const w = 300;
+    const temps = hours.map((h) => num(h.temperature) ?? 0);
+    const pts = pointsFor(temps, 54, 14, 8).map(([, py], i) => [(i + 0.5) / hours.length * w, py]);
+    const amounts = hours.map((h) => num(h.precipitation_probability) ?? (num(h.precipitation) ? Math.min(100, h.precipitation * 40) : 0));
+    const hi = temps.indexOf(Math.max(...temps));
+    const lo = temps.indexOf(Math.min(...temps));
+    spark = `<div class="spark"><svg viewBox="0 0 ${w} 64" preserveAspectRatio="none" aria-hidden="true">
+        ${amounts.map((v, i) => v > 0 ? `<rect x="${((i + 0.2) / hours.length * w).toFixed(1)}" y="${(64 - v / 100 * 20).toFixed(1)}" width="${(0.6 / hours.length * w).toFixed(1)}" height="${(v / 100 * 20).toFixed(1)}" fill="#5b9bd5" opacity="0.5"/>` : "").join("")}
+        <path d="${smoothPath(pts)}" fill="none" stroke="${temperatureColor(toCelsius(Math.max(...temps), unit))}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="spark-labels"><span>${esc(formatHour(hass, new Date(hours[0].datetime)))}</span>
+        <span>\u2191 ${formatTemperature(hass, temps[hi])} ${esc(formatHour(hass, new Date(hours[hi].datetime)))} \xB7 \u2193 ${formatTemperature(hass, temps[lo])} ${esc(formatHour(hass, new Date(hours[lo].datetime)))}</span>
+        <span>${esc(formatHour(hass, new Date(hours[hours.length - 1].datetime)))}</span></div></div>`;
+  }
+  return `<div class="d-detail">${spark}<div class="details">${tiles.join("")}</div></div>`;
+}
+function dailyHtml(ctx, daily, hourly, openKey, count) {
+  const { hass, stateObj } = ctx;
+  const unit = stateObj.attributes.temperature_unit;
+  const todayKey = dayKey(hass, ctx.now);
+  const days = daily.filter((d) => dayKey(hass, new Date(d.datetime)) >= todayKey).slice(0, count);
+  if (!days.length) return "";
+  const lows = days.map((d) => num(d.templow) ?? num(d.temperature));
+  const highs = days.map((d) => num(d.temperature) ?? num(d.templow));
+  const min = Math.min(...lows);
+  const span = Math.max(1, Math.max(...highs) - min);
+  const current = num(stateObj.attributes.temperature);
+  const rows = days.map((d, i) => {
+    const date = new Date(d.datetime);
+    const key = dayKey(hass, date);
+    const isToday = key === todayKey;
+    const open = key === openKey;
+    const left = (lows[i] - min) / span * 100;
+    const right = (highs[i] - min) / span * 100;
+    const gradient = `linear-gradient(90deg, ${temperatureColor(toCelsius(lows[i], unit))}, ${temperatureColor(toCelsius(highs[i], unit))})`;
+    const dot = isToday && current !== null ? `<i class="dot" style="left:${Math.min(100, Math.max(0, (current - min) / span * 100)).toFixed(1)}%"></i>` : "";
+    const label = hass.formatEntityState ? hass.formatEntityState(stateObj, d.condition) : d.condition;
+    const meta = metaLine(ctx, d);
+    return `<div class="d-item ${open ? "open" : ""}">
+        <button type="button" class="d-row" data-day="${key}" aria-expanded="${open}">
+          <span class="d-day">${esc(isToday ? t(hass, "today") : formatWeekday(hass, date))}</span>
+          ${weatherIcon(d.condition, false)}
+          <span class="d-cond">${esc(label)}</span>
+          <span class="d-low">${num(d.templow) !== null ? formatTemperature(hass, lows[i]) : ""}</span>
+          <span class="d-bar"><span class="seg" style="left:${left.toFixed(1)}%;width:${Math.max(0, right - left).toFixed(1)}%;background:${gradient}"></span>${dot}</span>
+          <span class="d-high">${formatTemperature(hass, highs[i])}</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        ${meta ? `<div class="d-meta">${meta}</div>` : ""}
+        ${open ? dayDetail(ctx, d, hourly) : ""}
+      </div>`;
+  }).join("");
+  return `<section class="daily">${rows}</section>`;
+}
+
 // src/scene.js
 var W = 400;
 var H = 200;
@@ -894,136 +1389,97 @@ ha-card { overflow: hidden; font-variant-numeric: tabular-nums; }
 .sunrow .time.right { text-align: right; }
 .sunrow svg { width: 100%; height: 36px; overflow: visible; }
 
-/* Hourly strip */
-.hourly { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin: 6px -18px 0; padding: 0 18px;
+/* Summary */
+.summary { list-style: none; margin: 10px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.summary li { display: grid; grid-template-columns: 16px 1fr; gap: 10px; align-items: center; font-size: 13.5px; line-height: 1.35; }
+.summary .glyph { width: 16px; height: 16px; color: var(--secondary-text-color); }
+
+/* Hourly panel */
+.hourly-panel { margin-top: 10px; }
+.tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; margin-bottom: 8px;
+  background: var(--secondary-background-color, rgba(127,127,127,0.1)); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tabs button { font: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--secondary-text-color);
+  background: none; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+.tabs button.active { background: var(--card-background-color, #fff); color: var(--primary-text-color);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+.tabs button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.hourly { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin: 0 -18px; padding: 0 18px;
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
           mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); }
-.hourly::-webkit-scrollbar { display: none; }
-.h-track { position: relative; }
-.h-cols { display: grid; }
+.hourly::-webkit-scrollbar, .tabs::-webkit-scrollbar { display: none; }
+.h-track { position: relative; padding-bottom: 2px; }
+.h-cols, .h-row, .h-bars { display: grid; }
 .h-col { display: flex; flex-direction: column; align-items: center; scroll-snap-align: start; }
 .h-time { font-size: 11.5px; color: var(--secondary-text-color); white-space: nowrap; }
 .h-col.now .h-time { color: var(--primary-text-color); font-weight: 600; }
 .h-col .wicon { width: 30px; height: 30px; margin: 4px 0 2px; }
-.h-curve { display: block; overflow: visible; }
-.h-curve text { font-size: 12.5px; font-weight: 500; fill: var(--primary-text-color); text-anchor: middle; }
-.h-rain { display: grid; align-items: end; height: 28px; }
-.h-rain div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 100%; }
-.h-rain i { display: block; width: 4px; border-radius: 2px; background: #5b9bd5; min-height: 2px; }
-.h-rain span { font-size: 10px; color: #4a86bd; line-height: 1; }
+.h-chart { display: block; overflow: visible; }
+.h-chart text { font-size: 12.5px; font-weight: 500; fill: var(--primary-text-color); text-anchor: middle; }
+.h-row { font-size: 12px; text-align: center; padding: 3px 0; }
+.h-row span { display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; }
+.h-row .muted { color: var(--secondary-text-color); }
+.h-row.arrows span { flex-direction: column; gap: 1px; }
+.h-row.arrows small { font-size: 10px; color: var(--secondary-text-color); }
+.h-row .arrow { width: 13px; height: 13px; color: var(--primary-text-color); }
+.h-row .band { width: 6px; height: 6px; border-radius: 50%; }
+.h-label { position: sticky; left: 0; width: max-content; font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--secondary-text-color); margin-top: 6px; padding-right: 6px; background: var(--card-background-color, #fff); }
+.h-bars { height: 84px; align-items: end; }
+.h-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+.h-bar i { display: block; width: 10px; border-radius: 3px 3px 1px 1px; background: #5b9bd5; }
+.h-bar i.snow { background: #8fb3d1; }
+.h-bar .top { font-size: 11px; font-weight: 500; color: #3f7fba; min-height: 13px; }
+.h-bar .bottom { font-size: 10px; color: var(--secondary-text-color); min-height: 12px; }
+.h-legend { position: sticky; left: 0; width: max-content; display: flex; align-items: center; gap: 6px; font-size: 10.5px;
+  letter-spacing: 0.04em; color: var(--secondary-text-color); margin-top: 4px; }
+.h-legend .dash { display: inline-block; width: 14px; border-top: 1.5px dashed var(--secondary-text-color); }
 
-/* Daily rows */
-.daily { display: flex; flex-direction: column; margin-top: 4px; }
-.d-row { display: grid; grid-template-columns: 50px 30px 44px 34px 1fr 34px; align-items: center; gap: 8px; height: 40px;
-  border-top: 1px solid var(--divider-color, rgba(127,127,127,0.18)); }
+/* Daily */
+.daily { display: flex; flex-direction: column; margin-top: 10px; }
+.d-item { border-top: 1px solid var(--divider-color, rgba(127,127,127,0.18)); }
+.d-row { display: grid; grid-template-columns: 46px 28px minmax(0, 1.3fr) 32px minmax(48px, 1fr) 32px 14px; align-items: center;
+  gap: 8px; width: 100%; min-height: 40px; padding: 4px 0 0; margin: 0; font: inherit; color: inherit; text-align: left;
+  background: none; border: 0; cursor: pointer; }
+.d-row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
 .d-day { font-size: 14px; font-weight: 500; }
 .d-row .wicon { width: 28px; height: 28px; }
-.d-rain { font-size: 11px; color: #4a86bd; font-weight: 500; text-align: center; white-space: nowrap; }
-.d-rain small { font-weight: 400; font-size: 9px; }
+.d-cond { font-size: 12.5px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .d-low { font-size: 14px; color: var(--secondary-text-color); text-align: right; }
 .d-high { font-size: 14px; font-weight: 500; }
 .d-bar { position: relative; height: 4px; border-radius: 2px; background: var(--divider-color, rgba(127,127,127,0.2)); }
 .d-bar .seg { position: absolute; top: 0; bottom: 0; border-radius: 2px; min-width: 4px; }
 .d-bar .dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
   background: var(--card-background-color, #fff); border: 2px solid var(--primary-text-color); box-sizing: border-box; }
+.chev { width: 14px; height: 14px; color: var(--secondary-text-color); transition: transform 0.2s ease; }
+.d-item.open .chev { transform: rotate(180deg); }
+.d-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 0 8px 82px; font-size: 11.5px; color: var(--secondary-text-color); }
+.d-meta span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.d-meta .rain { color: #3f7fba; }
+.d-meta .glyph { width: 13px; height: 13px; }
+.d-meta .arrow { width: 12px; height: 12px; color: var(--primary-text-color); }
+.d-meta .band { width: 6px; height: 6px; border-radius: 50%; }
+.d-detail { padding: 2px 0 12px; }
+.d-detail .details { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.spark { margin: 2px 0 4px; }
+.spark svg { width: 100%; height: 56px; display: block; }
+.spark-labels { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--secondary-text-color); }
 
 .wicon { display: block; overflow: visible; }
 `;
 
-// src/sun.js
-var RAD = Math.PI / 180;
-var DAY_MS = 864e5;
-var J1970 = 2440588;
-var J2000 = 2451545;
-var J0 = 9e-4;
-var OBLIQUITY = RAD * 23.4397;
-var SUNRISE_ALTITUDE = -0.833 * RAD;
-var toJulian = (date) => date.valueOf() / DAY_MS - 0.5 + J1970;
-var fromJulian = (j) => new Date((j + 0.5 - J1970) * DAY_MS);
-var toDays = (date) => toJulian(date) - J2000;
-var solarMeanAnomaly = (d) => RAD * (357.5291 + 0.98560028 * d);
-function eclipticLongitude(m) {
-  const center = RAD * (1.9148 * Math.sin(m) + 0.02 * Math.sin(2 * m) + 3e-4 * Math.sin(3 * m));
-  const perihelion = RAD * 102.9372;
-  return m + center + perihelion + Math.PI;
-}
-var declination = (l) => Math.asin(Math.sin(OBLIQUITY) * Math.sin(l));
-var rightAscension = (l) => Math.atan2(Math.sin(l) * Math.cos(OBLIQUITY), Math.cos(l));
-var siderealTime = (d, lw) => RAD * (280.16 + 360.9856235 * d) - lw;
-function sunElevation(date, lat, lon) {
-  const lw = RAD * -lon;
-  const phi = RAD * lat;
-  const d = toDays(date);
-  const l = eclipticLongitude(solarMeanAnomaly(d));
-  const dec = declination(l);
-  const hourAngle = siderealTime(d, lw) - rightAscension(l);
-  const altitude = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hourAngle));
-  return altitude / RAD;
-}
-function sunTimes(date, lat, lon) {
-  const lw = RAD * -lon;
-  const phi = RAD * lat;
-  const d = toDays(date);
-  const n = Math.round(d - J0 - lw / (2 * Math.PI));
-  const ds = J0 + lw / (2 * Math.PI) + n;
-  const m = solarMeanAnomaly(ds);
-  const l = eclipticLongitude(m);
-  const dec = declination(l);
-  const jNoon = J2000 + ds + 53e-4 * Math.sin(m) - 69e-4 * Math.sin(2 * l);
-  const cosH = (Math.sin(SUNRISE_ALTITUDE) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
-  const noon = fromJulian(jNoon);
-  if (cosH < -1) return { sunrise: null, sunset: null, noon, polar: "day" };
-  if (cosH > 1) return { sunrise: null, sunset: null, noon, polar: "night" };
-  const h = Math.acos(cosH);
-  const jSet = J2000 + (J0 + (h + lw) / (2 * Math.PI) + n) + 53e-4 * Math.sin(m) - 69e-4 * Math.sin(2 * l);
-  const jRise = jNoon - (jSet - jNoon);
-  return { sunrise: fromJulian(jRise), sunset: fromJulian(jSet), noon, polar: null };
-}
-function skyPhase(date, lat, lon) {
-  const elevation = sunElevation(date, lat, lon);
-  if (elevation >= 6) return "day";
-  if (elevation <= -6) return "night";
-  const later = sunElevation(new Date(date.valueOf() + 10 * 6e4), lat, lon);
-  return later > elevation ? "dawn" : "dusk";
-}
-var isDaylight = (date, lat, lon) => sunElevation(date, lat, lon) > -0.833;
-var SYNODIC_MONTH = 29.530588853;
-var KNOWN_NEW_MOON = Date.UTC(2e3, 0, 6, 18, 14);
-function moonPhase(date) {
-  const days = (date.valueOf() - KNOWN_NEW_MOON) / DAY_MS;
-  return (days / SYNODIC_MONTH % 1 + 1) % 1;
-}
-function celestialProgress(date, lat, lon) {
-  const today = sunTimes(date, lat, lon);
-  if (!today.sunrise || !today.sunset) return { body: today.polar === "day" ? "sun" : "moon", progress: 0.5 };
-  const t2 = date.valueOf();
-  if (t2 >= today.sunrise.valueOf() && t2 <= today.sunset.valueOf()) {
-    return { body: "sun", progress: (t2 - today.sunrise) / (today.sunset - today.sunrise) };
-  }
-  let start;
-  let end;
-  if (t2 > today.sunset.valueOf()) {
-    start = today.sunset.valueOf();
-    end = sunTimes(new Date(t2 + DAY_MS), lat, lon).sunrise?.valueOf() ?? start + 12 * 36e5;
-  } else {
-    start = sunTimes(new Date(t2 - DAY_MS), lat, lon).sunset?.valueOf() ?? t2 - 6 * 36e5;
-    end = today.sunrise.valueOf();
-  }
-  return { body: "moon", progress: Math.min(1, Math.max(0, (t2 - start) / (end - start))) };
-}
-
 // src/card.js
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 var FEATURE_DAILY = 1;
 var FEATURE_HOURLY = 2;
 var FEATURE_TWICE_DAILY = 4;
-var HOUR_WIDTH = 54;
 var DEFAULTS = {
   show_scene: true,
   show_details: true,
   show_hourly: true,
   show_daily: true,
+  show_summary: true,
   animations: true,
+  scene_height: 160,
   hours: 24,
   days: 7
 };
@@ -1048,20 +1504,6 @@ function mergeTwiceDaily(entries, keyOf) {
     temperature: Number.isFinite(d.temperature) ? d.temperature : d.templow
   }));
 }
-function smoothPath(points) {
-  if (points.length < 2) return "";
-  let d = `M${points[0][0]} ${points[0][1]}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] ?? points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] ?? p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
-  }
-  return d;
-}
 var SkyscapeWeatherCard = class extends HTMLElement {
   constructor() {
     super();
@@ -1070,7 +1512,20 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     this._unsubs = [];
     this.attachShadow({ mode: "open" });
     this.shadowRoot.addEventListener("click", (ev) => {
-      if (ev.composedPath().some((el) => el.classList?.contains("clickable"))) this._moreInfo();
+      const path = ev.composedPath();
+      const tab = path.find((el) => el.dataset?.tab);
+      if (tab) {
+        this._metric = tab.dataset.tab;
+        this._render();
+        return;
+      }
+      const day = path.find((el) => el.dataset?.day);
+      if (day) {
+        this._openDay = this._openDay === day.dataset.day ? void 0 : day.dataset.day;
+        this._render();
+        return;
+      }
+      if (path.some((el) => el.classList?.contains("clickable"))) this._moreInfo();
     });
   }
   static getConfigElement() {
@@ -1287,7 +1742,7 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     const model = this._sceneModel(stateObj);
     const key = sceneKey(model);
     if (key !== this._sceneKey || !top.querySelector(".scene")) {
-      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""}">${renderScene(model)}
+      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""}" style="--skyscape-scene-height:${Number(this._config.scene_height) || 160}px">${renderScene(model)}
           <div class="overlay"></div></div>`;
       this._sceneKey = key;
     } else {
@@ -1305,18 +1760,25 @@ var SkyscapeWeatherCard = class extends HTMLElement {
         ${feels !== void 0 && feels !== null ? `<div><span class="muted">${esc(t(hass, "feels_like"))}</span> ${formatTemperature(hass, feels)}</div>` : ""}
       </div>`;
   }
+  _ctx(stateObj) {
+    const { lat, lon } = this._location();
+    return { hass: this._hass, stateObj, now: this._now(), lat, lon, uid: this._uid };
+  }
   _bodyHtml(stateObj) {
     const c = this._config;
     const hass = this._hass;
+    const ctx = this._ctx(stateObj);
+    const hours = upcomingHours(this._forecast.hourly, ctx.now, c.hours);
+    const daily = this._daily();
     const parts = [];
+    if (c.show_summary && (hours.length || daily?.length)) parts.push(summaryHtml(ctx, hours, daily));
     if (c.show_details) parts.push(this._detailsHtml(stateObj));
     const waiting = this._supports?.size && !Object.keys(this._forecast).length;
     if ((c.show_hourly || c.show_daily) && waiting) {
       parts.push(`<div class="notice">${esc(t(hass, "loading_forecast"))}</div>`);
     }
-    if (c.show_hourly && this._forecast.hourly?.length) parts.push(this._hourlyHtml(stateObj));
-    const daily = this._daily();
-    if (c.show_daily && daily?.length) parts.push(this._dailyHtml(stateObj, daily));
+    if (c.show_hourly && hours.length) parts.push(hourlyHtml(ctx, hours, this._metric));
+    if (c.show_daily && daily?.length) parts.push(dailyHtml(ctx, daily, this._forecast.hourly, this._openDay, c.days));
     return parts.join("");
   }
   _tile(key, value, extra = "") {
@@ -1326,31 +1788,31 @@ var SkyscapeWeatherCard = class extends HTMLElement {
   _detailsHtml(stateObj) {
     const hass = this._hass;
     const a = stateObj.attributes;
-    const num = (v, d = 0) => formatNumber(hass, v, d);
+    const num2 = (v, d = 0) => formatNumber(hass, v, d);
     const tiles = [];
     if (!this._config.show_scene && a.apparent_temperature != null) {
       tiles.push(this._tile("feels_like", formatTemperature(hass, a.apparent_temperature)));
     }
-    if (a.humidity != null) tiles.push(this._tile("humidity", `${num(a.humidity)}<small>%</small>`));
+    if (a.humidity != null) tiles.push(this._tile("humidity", `${num2(a.humidity)}<small>%</small>`));
     if (a.wind_speed != null) {
       const arrow = a.wind_bearing != null ? GLYPHS.arrow.replace("<svg", `<svg style="transform:rotate(${(Number(a.wind_bearing) + 180) % 360}deg)"`) : "";
       tiles.push(
         this._tile(
           "wind",
-          `${arrow}${num(a.wind_speed)}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, a.wind_bearing))}</small>`
+          `${arrow}${num2(a.wind_speed)}<small>${esc(a.wind_speed_unit ?? "")} ${esc(cardinal(hass, a.wind_bearing))}</small>`
         )
       );
     }
     if (a.uv_index != null) {
       const band = uvBand(a.uv_index);
       tiles.push(
-        this._tile("uv", `<i class="band" style="background:${band.color}"></i>${num(a.uv_index)}<small>${esc(t(hass, band.key))}</small>`)
+        this._tile("uv", `<i class="band" style="background:${band.color}"></i>${num2(a.uv_index)}<small>${esc(t(hass, band.key))}</small>`)
       );
     }
-    if (a.pressure != null) tiles.push(this._tile("pressure", `${num(a.pressure)}<small>${esc(a.pressure_unit ?? "")}</small>`));
-    if (a.visibility != null) tiles.push(this._tile("visibility", `${num(a.visibility, 0)}<small>${esc(a.visibility_unit ?? "")}</small>`));
+    if (a.pressure != null) tiles.push(this._tile("pressure", `${num2(a.pressure)}<small>${esc(a.pressure_unit ?? "")}</small>`));
+    if (a.visibility != null) tiles.push(this._tile("visibility", `${num2(a.visibility, 0)}<small>${esc(a.visibility_unit ?? "")}</small>`));
     if (a.dew_point != null) tiles.push(this._tile("dew_point", formatTemperature(hass, a.dew_point)));
-    if (a.cloud_coverage != null) tiles.push(this._tile("clouds", `${num(a.cloud_coverage)}<small>%</small>`));
+    if (a.cloud_coverage != null) tiles.push(this._tile("clouds", `${num2(a.cloud_coverage)}<small>%</small>`));
     return `<div class="details">${tiles.join("")}${this._sunHtml()}</div>`;
   }
   _sunHtml() {
@@ -1375,80 +1837,6 @@ var SkyscapeWeatherCard = class extends HTMLElement {
       </svg>
       <div class="time right">${esc(formatClock(hass, times.sunset))}<small>${esc(t(hass, "sunset"))}</small></div></div>`;
   }
-  _hourlyHtml(stateObj) {
-    const hass = this._hass;
-    const now = this._now();
-    const { lat, lon } = this._location();
-    const unit = stateObj.attributes.temperature_unit;
-    const hours = this._forecast.hourly.filter((h) => new Date(h.datetime) > new Date(now.valueOf() - 36e5)).slice(0, this._config.hours);
-    if (!hours.length) return "";
-    const n = hours.length;
-    const width = n * HOUR_WIDTH;
-    const temps = hours.map((h) => Number(h.temperature));
-    const min = Math.min(...temps);
-    const max = Math.max(...temps);
-    const span = Math.max(1, max - min);
-    const points = temps.map((v, i) => [i * HOUR_WIDTH + HOUR_WIDTH / 2, 40 - (v - min) / span * 26]);
-    const gid = `${this._uid}-hgrad`;
-    const stops = temps.map((v, i) => `<stop offset="${(points[i][0] / width).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`).join("");
-    const path = smoothPath(points);
-    const area = `${path} L${points[n - 1][0]} 52 L${points[0][0]} 52 Z`;
-    const cols = hours.map((h, i) => {
-      const date = new Date(h.datetime);
-      const label = i === 0 && date <= now ? t(hass, "now") : formatHour(hass, date);
-      return `<div class="h-col ${i === 0 ? "now" : ""}"><div class="h-time">${esc(label)}</div>${weatherIcon(
-        h.condition,
-        !isDaylight(date, lat, lon)
-      )}</div>`;
-    }).join("");
-    const prob = hours.some((h) => h.precipitation_probability != null);
-    const values = hours.map((h) => Number(prob ? h.precipitation_probability ?? 0 : h.precipitation ?? 0));
-    const rainMax = prob ? 100 : Math.max(1, ...values);
-    const rain = values.some((v) => v > 0) ? `<div class="h-rain" style="grid-template-columns:repeat(${n}, ${HOUR_WIDTH}px)">${values.map(
-      (v) => v > 0 ? `<div><i style="height:${Math.max(2, v / rainMax * 16).toFixed(0)}px"></i><span>${prob ? `${formatNumber(hass, v)}%` : formatNumber(hass, v, v < 10 ? 1 : 0)}</span></div>` : "<div></div>"
-    ).join("")}</div>` : "";
-    return `<div class="clickable"><div class="hourly"><div class="h-track" style="width:${width}px">
-        <div class="h-cols" style="grid-template-columns:repeat(${n}, ${HOUR_WIDTH}px)">${cols}</div>
-        <svg class="h-curve" width="${width}" height="54" viewBox="0 0 ${width} 54" aria-hidden="true">
-          <defs><linearGradient id="${gid}" x1="0" x2="${width}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs>
-          <path d="${area}" fill="url(#${gid})" opacity="0.1"/>
-          <path d="${path}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round"/>
-          ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(1)}" r="2.4" fill="${temperatureColor(toCelsius(temps[i], unit))}"/><text x="${x}" y="${(y - 7).toFixed(1)}">${formatTemperature(hass, temps[i])}</text>`).join("")}
-        </svg>${rain}</div></div></div>`;
-  }
-  _dailyHtml(stateObj, daily) {
-    const hass = this._hass;
-    const unit = stateObj.attributes.temperature_unit;
-    const todayKey = dayKey(hass, this._now());
-    const days = daily.filter((d) => dayKey(hass, new Date(d.datetime)) >= todayKey).slice(0, this._config.days);
-    if (!days.length) return "";
-    const lows = days.map((d) => d.templow ?? d.temperature);
-    const highs = days.map((d) => d.temperature ?? d.templow);
-    const min = Math.min(...lows);
-    const max = Math.max(...highs);
-    const span = Math.max(1, max - min);
-    const current = stateObj.attributes.temperature;
-    const rows = days.map((d, i) => {
-      const date = new Date(d.datetime);
-      const isToday = dayKey(hass, date) === todayKey;
-      const low = lows[i];
-      const high = highs[i];
-      const left = (low - min) / span * 100;
-      const right = (high - min) / span * 100;
-      const gradient = `linear-gradient(90deg, ${temperatureColor(toCelsius(low, unit))}, ${temperatureColor(toCelsius(high, unit))})`;
-      const dot = isToday && current != null ? `<i class="dot" style="left:${Math.min(100, Math.max(0, (current - min) / span * 100)).toFixed(1)}%"></i>` : "";
-      const rainValue = d.precipitation_probability ?? d.precipitation;
-      const rain = rainValue > 0 ? d.precipitation_probability != null ? `${formatNumber(hass, rainValue)}%` : `${formatNumber(hass, rainValue, rainValue < 10 ? 1 : 0)}<small>${esc(stateObj.attributes.precipitation_unit ?? "")}</small>` : "";
-      return `<div class="d-row">
-          <div class="d-day">${esc(isToday ? t(hass, "today") : formatWeekday(hass, date))}</div>
-          ${weatherIcon(d.condition, false)}
-          <div class="d-rain">${rain}</div>
-          <div class="d-low">${d.templow != null ? formatTemperature(hass, low) : ""}</div>
-          <div class="d-bar"><div class="seg" style="left:${left.toFixed(1)}%;width:${Math.max(0, right - left).toFixed(1)}%;background:${gradient}"></div>${dot}</div>
-          <div class="d-high">${formatTemperature(hass, high)}</div></div>`;
-    }).join("");
-    return `<div class="daily clickable">${rows}</div>`;
-  }
 };
 
 // src/editor.js
@@ -1469,14 +1857,22 @@ var SkyscapeWeatherCardEditor = class extends HTMLElement {
       {
         type: "grid",
         name: "",
-        schema: [flag("show_scene"), flag("animations"), flag("show_details"), flag("show_hourly"), flag("show_daily")]
+        schema: [
+          flag("show_scene"),
+          flag("animations"),
+          flag("show_summary"),
+          flag("show_details"),
+          flag("show_hourly"),
+          flag("show_daily")
+        ]
       },
       {
         type: "grid",
         name: "",
         schema: [
           { name: "hours", selector: { number: { min: 6, max: 48, step: 1, mode: "box" } } },
-          { name: "days", selector: { number: { min: 3, max: 10, step: 1, mode: "box" } } }
+          { name: "days", selector: { number: { min: 3, max: 10, step: 1, mode: "box" } } },
+          { name: "scene_height", selector: { number: { min: 110, max: 280, step: 10, mode: "box" } } }
         ]
       }
     ];

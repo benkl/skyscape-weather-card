@@ -20,7 +20,14 @@ export class SkyscapeWeatherCardEditor extends HTMLElement {
       {
         type: "grid",
         name: "",
-        schema: [flag("show_scene"), flag("animations"), flag("show_details"), flag("show_hourly"), flag("show_daily")],
+        schema: [
+          flag("show_scene"),
+          flag("animations"),
+          flag("show_summary"),
+          flag("show_details"),
+          flag("show_hourly"),
+          flag("show_daily"),
+        ],
       },
       {
         type: "grid",
@@ -28,6 +35,7 @@ export class SkyscapeWeatherCardEditor extends HTMLElement {
         schema: [
           { name: "hours", selector: { number: { min: 6, max: 48, step: 1, mode: "box" } } },
           { name: "days", selector: { number: { min: 3, max: 10, step: 1, mode: "box" } } },
+          { name: "scene_height", selector: { number: { min: 110, max: 280, step: 10, mode: "box" } } },
         ],
       },
     ];

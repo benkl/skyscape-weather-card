@@ -45,25 +45,56 @@ function phaseTime(phase) {
 
 function forecast(condition, now, type) {
   const t0 = CONDITIONS[condition];
+  const windy = condition.startsWith("windy") ? 2.5 : 1;
   if (type === "hourly") {
     const start = Math.floor(now.valueOf() / 3600000) * 3600000;
-    return Array.from({ length: 24 }, (_, i) => {
+    return Array.from({ length: 48 }, (_, i) => {
       const date = new Date(start + i * 3600000);
       const hour = (date.getUTCHours() + 2) % 24;
       const temperature = Math.round((t0 + 4 * Math.sin(((hour - 9) / 24) * 2 * Math.PI)) * 10) / 10;
-      const cond = i > 14 ? FOLLOW[condition] : condition;
-      return { datetime: date.toISOString(), condition: cond, temperature,
-        precipitation: WET[cond] ? Math.round(WET[cond] * (0.5 + ((i * 7) % 5) / 5) * 10) / 10 : 0 };
+      const cond = i > 5 && i < 12 ? FOLLOW[condition] : condition;
+      const wet = WET[cond] ?? 0;
+      const sunUp = hour > 6 && hour < 20;
+      return {
+        datetime: date.toISOString(),
+        condition: cond === "sunny" && !sunUp ? "clear-night" : cond,
+        temperature,
+        apparent_temperature: Math.round((temperature - 1.5 - windy) * 10) / 10,
+        precipitation: wet ? Math.round(wet * (0.4 + ((i * 7) % 5) / 6) * 10) / 10 : 0,
+        precipitation_probability: wet ? Math.min(95, 45 + ((i * 13) % 50)) : (i * 7) % 3 === 0 ? 10 : 0,
+        wind_speed: Math.round((10 + 6 * Math.sin(i / 4)) * windy),
+        wind_gust_speed: Math.round((20 + 9 * Math.sin(i / 4)) * windy),
+        wind_bearing: (220 + i * 6) % 360,
+        humidity: wet ? 88 : 55 + ((i * 5) % 20),
+        cloud_coverage: condition === "sunny" ? (i * 9) % 30 : 70 + ((i * 7) % 30),
+        uv_index: sunUp ? Math.max(0, Math.round((condition === "sunny" ? 7 : 3) * Math.sin(((hour - 6) / 14) * Math.PI))) : 0,
+        dew_point: Math.round(t0 - 6 + Math.sin(i / 6) * 2),
+        pressure: 1013 + Math.round(Math.sin(i / 8) * 4),
+      };
     });
   }
   const sequence = [condition, FOLLOW[condition], "partlycloudy", "sunny", "rainy", "cloudy", "sunny"];
-  return sequence.map((cond, i) => ({
-    datetime: new Date(now.valueOf() + i * 86400000).toISOString(),
-    condition: cond === "clear-night" ? "sunny" : cond,
-    temperature: t0 + 4 + ((i * 5) % 7) - 3,
-    templow: t0 - 4 + ((i * 3) % 5) - 2,
-    precipitation: WET[cond] ? WET[cond] * 2 : 0,
-  }));
+  return sequence.map((c, i) => {
+    const cond = c === "clear-night" ? "sunny" : c;
+    const wet = WET[cond] ?? 0;
+    return {
+      datetime: new Date(now.valueOf() + i * 86400000).toISOString(),
+      condition: cond,
+      temperature: t0 + 4 + ((i * 5) % 7) - 3,
+      templow: t0 - 4 + ((i * 3) % 5) - 2,
+      precipitation: wet ? wet * 2 : 0,
+      precipitation_probability: wet ? 60 + ((i * 11) % 35) : (i * 5) % 20,
+      wind_speed: Math.round((12 + (i % 3) * 4) * windy),
+      wind_gust_speed: Math.round((26 + (i % 4) * 6) * windy),
+      wind_bearing: (200 + i * 25) % 360,
+      humidity: wet ? 86 : 58 + i * 2,
+      uv_index: cond === "sunny" ? 6 + (i % 2) : 3,
+      cloud_coverage: cond === "sunny" ? 10 : 75,
+      apparent_temperature: t0 + 2 + ((i * 5) % 7) - 3,
+      dew_point: t0 - 6,
+      pressure: 1010 + i,
+    };
+  });
 }
 
 function hassFor(condition, lang, now) {
