@@ -44,11 +44,9 @@ export function sceneRecipe(condition, { windKmh = 0, temperatureC = null } = {}
     wind: false,
     snowCover: false,
     exceptional: false,
-    birds: false,
   };
   switch (condition) {
     case "sunny":
-      r.birds = true;
       break;
     case "clear-night":
       break;
@@ -56,7 +54,6 @@ export function sceneRecipe(condition, { windKmh = 0, temperatureC = null } = {}
       r.clouds = 4;
       r.celestial = 0.95;
       r.gloom = 0.08;
-      r.birds = true;
       break;
     case "cloudy":
       Object.assign(r, { clouds: 5, overcast: true, tone: "grey", celestial: 0, gloom: 0.55 });

@@ -6,6 +6,7 @@ import { cardinal, seededRandom, toCelsius, toKmh } from "../src/format.js";
 import { STRINGS } from "../src/i18n.js";
 import { weatherIcon } from "../src/icons.js";
 import { renderScene, sceneKey } from "../src/scene.js";
+import { CLOUDS, cloudPath, housePath, moonPath, pinePath, roundTreePath } from "../src/shapes.js";
 
 globalThis.HTMLElement ??= class {};
 const { mergeTwiceDaily, smoothPath } = await import("../src/card.js");
@@ -37,10 +38,16 @@ test("every condition renders a clean scene in every phase", () => {
         progress: 0.4,
         moonPhase: 0.3,
         southern: false,
-        cold: true,
         windKmh: 10,
+        windFromWest: true,
         label: "x",
       });
+      assert.ok(!/<(filter|mask|feGaussianBlur|clipPath)\b|blur\(/.test(svg), `${condition}/${phase} uses filters, masks or blur`);
+      for (const layer of svg.match(/<svg class="layer l-drift"[\s\S]*?<\/svg>/g) || []) {
+        assert.equal((layer.match(/<(path|circle|rect|ellipse)\b/g) || []).length, 1, "a cloud must be one path");
+      }
+      const animated = (svg.match(/class="[^"]*\b(l-drift|p-fall|l-twinkle|l-bolt|l-flash|fog-band|l-gust|l-shoot|p-sway)\b/g) || []).length;
+      assert.ok(animated <= 12, `${condition}/${phase} animates ${animated} layers`);
       assert.ok(!/undefined|NaN/.test(svg), `${condition}/${phase} contains undefined/NaN`);
       assert.ok(balanced(svg), `${condition}/${phase} has unbalanced tags`);
       assert.ok(!svg.includes("__"), `${condition}/${phase} has an unreplaced placeholder`);
@@ -74,13 +81,13 @@ test("icons for every condition, day and night", () => {
 });
 
 test("colours", () => {
-  assert.equal(temperatureColor(null), "#9e9e9e");
+  assert.equal(temperatureColor(null), "#9aa1a8");
   assert.match(temperatureColor(21.3), /^#[0-9a-f]{6}$/);
   assert.notEqual(temperatureColor(-10), temperatureColor(30));
   assert.equal(uvBand(1).key, "uv_low");
   assert.equal(uvBand(11).key, "uv_extreme");
   for (const phase of PHASES) {
-    assert.equal(skyGradient(phase, 0.5, true, true).length, 3);
+    assert.equal(skyGradient(phase, 0.5, true, true).length, 2);
     assert.ok(Object.values(landPalette(phase, true, 0.4)).every((v) => v !== undefined));
   }
 });
@@ -123,4 +130,27 @@ test("smooth path and twice-daily merge", () => {
   assert.equal(merged.length, 2);
   assert.deepEqual([merged[0].temperature, merged[0].templow, merged[0].condition], [18, 7, "sunny"]);
   assert.equal(merged[1].condition, "rainy");
+});
+
+test("shapes are single merged paths", () => {
+  for (const circles of Object.values(CLOUDS)) {
+    const d = cloudPath(circles, 10, 5, 1.3);
+    assert.equal((d.match(/M/g) || []).length, 1, d);
+    assert.equal((d.match(/A/g) || []).length, circles.length);
+    assert.ok(d.endsWith("Z") && !/NaN|Infinity/.test(d), d);
+  }
+  for (const d of [pinePath(10, 50, 20), roundTreePath(10, 50, 20), housePath(0, 50, 24, 22)]) {
+    assert.equal((d.match(/M/g) || []).length, 1, d);
+    assert.ok(!/NaN/.test(d), d);
+  }
+});
+
+test("moon phases", () => {
+  for (const phase of [0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9]) {
+    const d = moonPath(0, 0, 10, phase);
+    assert.equal((d.match(/A/g) || []).length, 2);
+    assert.ok(!/NaN/.test(d), d);
+  }
+  // Full moon: terminator radius equals the disc radius.
+  assert.match(moonPath(0, 0, 10, 0.5), /A10 10 0 0 \d 0 -10Z$/);
 });

@@ -1,24 +1,39 @@
-// The illustrated, animated sky scene.
+// The illustrated scene, built for the compositor.
 //
-// One SVG (viewBox 400×200, sliced to fill the card). Every element that is
-// animated with CSS sits in its own <g> without a transform attribute, so CSS
-// transforms never fight SVG presentation transforms. Particle positions come
-// from a seeded random generator, so re-renders don't reshuffle the scene and
-// pausing (reduced motion, off-screen) freezes particles mid-flight instead of
-// stacking them at the top.
+// Static art lives in two SVGs (background: sky, sun/moon, cloud deck, far
+// hills and trees; foreground: front hill and house). Everything that moves
+// is its own stacked layer, an inline <svg> or a <div> with a tiled
+// background, and is animated only through `transform` and `opacity`, the
+// two properties browsers can animate on the GPU without repainting.
+// Rain, snow and hail are two or three tiled layers sliding down, not
+// hundreds of individually animated drops. No filters, masks or blur.
+//
+// All shapes are single merged paths (see shapes.js).
 
-import { cloudColors, landPalette, skyGradient } from "./colors.js";
+import { cloudBackColor, cloudColor, landPalette, skyGradient, skyIsLight } from "./colors.js";
 import { seededRandom } from "./format.js";
+import {
+  CLOUDS,
+  boltPath,
+  ceilingPath,
+  cloudPath,
+  dotsPath,
+  housePath,
+  moonPath,
+  pinePath,
+  roundTreePath,
+  strokesPath,
+} from "./shapes.js";
 
 const W = 400;
 const H = 200;
-
+const VIEW = `viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"`;
 const f = (n) => Number(n).toFixed(1);
 
 /** Point on the sun/moon arc for 0–1 progress (sunrise → sunset). */
 export function arcPosition(progress) {
   const p = Math.min(1, Math.max(0, progress));
-  return { x: 34 + p * 332, y: 128 - Math.sin(p * Math.PI) * 92 };
+  return { x: 40 + p * 320, y: 132 - Math.sin(p * Math.PI) * 94 };
 }
 
 /** Cache key: the scene is only rebuilt when one of these changes. */
@@ -30,299 +45,228 @@ export function sceneKey(model) {
     model.body,
     r.snowCover,
     r.wind,
-    model.cold,
     Math.round(model.moonPhase * 28),
     model.southern,
+    model.windFromWest,
   ].join("|");
 }
 
-function cloudSymbol(id, fill) {
-  return `<symbol id="${id}" viewBox="0 0 120 60"><g fill="${fill}">
-      <circle cx="30" cy="38" r="20"/><circle cx="56" cy="25" r="26"/><circle cx="84" cy="33" r="21"/>
-      <circle cx="103" cy="42" r="13"/><rect x="12" y="38" width="102" height="21" rx="10.5"/>
-    </g></symbol>`;
+/** Whether the overlay text should use dark ink on this scene. */
+export function inkText(model) {
+  return skyIsLight(skyGradient(model.phase, model.recipe.gloom, model.recipe.storm, model.recipe.fog));
 }
 
-function stars(rand, count, opacity) {
-  let out = `<g opacity="${opacity}">`;
-  for (let i = 0; i < count; i++) {
-    const x = rand() * W;
-    const y = rand() * 110;
-    const r = 0.5 + rand() * 1.1;
-    out += `<circle class="s-twinkle" style="animation-duration:${f(2 + rand() * 4)}s;animation-delay:-${f(rand() * 5)}s" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#fffbe8"/>`;
+// ------------------------------------------------------------ static art
+
+function celestial(model) {
+  const { phase, recipe } = model;
+  if (recipe.celestial <= 0.05) return "";
+  if (model.body === "moon") {
+    return `<g opacity="${f(recipe.celestial)}">
+        <circle r="13" fill="#e9e4d4" opacity="0.14"/>
+        <path d="${moonPath(0, 0, 13, model.moonPhase, model.southern)}" fill="#efe9d8"/></g>`;
   }
-  return `${out}</g>`;
-}
-
-function sunBody(uid, phase, visibility) {
   const low = phase !== "day";
-  const disc = low ? "#ffb86b" : "#ffd75e";
-  const ray = low ? "#ffc58f" : "#ffe58f";
-  let rays = "";
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI) / 8;
-    rays += `<line x1="${f(Math.cos(a) * 25)}" y1="${f(Math.sin(a) * 25)}" x2="${f(Math.cos(a) * (i % 2 ? 31 : 35))}" y2="${f(Math.sin(a) * (i % 2 ? 31 : 35))}"/>`;
-  }
-  return `<g opacity="${visibility}">
-      <g class="s-pulse"><circle r="${low ? 58 : 48}" fill="url(#${uid}-sunglow)"/></g>
-      <g class="s-spin"><g stroke="${ray}" stroke-width="2.2" stroke-linecap="round" opacity="0.75">${rays}</g></g>
-      <circle r="${low ? 19 : 17}" fill="${disc}"/>
-      <circle r="${low ? 19 : 17}" fill="url(#${uid}-sunshine)"/>
-    </g>`;
+  const disc = low ? "#f2a66b" : "#f4c552";
+  return `<g opacity="${f(recipe.celestial)}">
+      <circle r="${low ? 34 : 30}" fill="${disc}" opacity="0.2"/>
+      <circle r="${low ? 17 : 15}" fill="${disc}"/></g>`;
 }
 
-function moonBody(uid, phase, southern, visibility) {
-  const r = 13;
-  // Shadow disc slides across the moon over the synodic month.
-  let offset = phase <= 0.5 ? -4 * r * phase : 4 * r * (1 - phase);
-  if (southern) offset = -offset;
-  return `<g opacity="${visibility}">
-      <g class="s-pulse"><circle r="38" fill="url(#${uid}-moonglow)"/></g>
-      <mask id="${uid}-moonmask"><circle r="${r}" fill="#fff"/><circle cx="${f(offset)}" r="${r + 0.6}" fill="#000"/></mask>
-      <circle r="${r}" fill="#f3eed8" opacity="0.13"/>
-      <g mask="url(#${uid}-moonmask)">
-        <circle r="${r}" fill="#f6f1dc"/>
-        <circle cx="-4" cy="-3" r="3" fill="#ddd5b8" opacity="0.7"/>
-        <circle cx="4" cy="4" r="2.2" fill="#ddd5b8" opacity="0.6"/>
-        <circle cx="5" cy="-5" r="1.4" fill="#ddd5b8" opacity="0.6"/>
-      </g>
-    </g>`;
+const TREES = [
+  ["pine", 28, 156, 19],
+  ["round", 41, 155, 15],
+  ["pine", 52, 153, 23],
+  ["round", 232, 152, 16],
+  ["pine", 246, 150, 25],
+  ["pine", 259, 151, 18],
+  ["round", 356, 157, 14],
+  ["pine", 368, 158, 17],
+];
+
+function background(model, land) {
+  const { uid, recipe, phase } = model;
+  const [top, horizon] = skyGradient(phase, recipe.gloom, recipe.storm, recipe.fog);
+  const ceiling = recipe.overcast
+    ? `<path d="${ceilingPath(seededRandom(`${model.condition}-deck`))}" fill="${cloudBackColor(recipe.tone, phase)}"/>`
+    : "";
+  const trees = TREES.map(([kind, x, y, h]) => (kind === "pine" ? pinePath(x, y, h) : roundTreePath(x, y, h))).join("");
+  return `<svg class="layer" ${VIEW} aria-hidden="true">
+    <defs><linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${horizon}"/></linearGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#${uid}-sky)"/>
+    <g id="${uid}-celestial" transform="translate(${f(arcPosition(model.progress).x)} ${f(arcPosition(model.progress).y)})">${celestial(model)}</g>
+    ${ceiling}
+    <path d="M0 138C52 126 96 128 142 133S232 119 286 121 368 132 400 128V200H0Z" fill="${land.back}"/>
+    <path d="M0 160C46 151 92 148 140 153S242 149 290 151 374 160 400 157V200H0Z" fill="${land.mid}"/>
+    <path d="${trees}" fill="${land.tree}"/>
+    ${recipe.exceptional ? `<rect width="${W}" height="${H}" fill="#c9533f" opacity="0.12"/>` : ""}
+  </svg>`;
 }
 
-function clouds(uid, rand, count, { back, fast }) {
+function foreground(land) {
+  const halo = land.lit ? `<circle cx="309" cy="165.5" r="9" fill="${land.window}" opacity="0.22"/>` : "";
+  return `<svg class="layer" ${VIEW} aria-hidden="true">
+    <path d="M0 181C62 171 122 173 176 177S282 168 336 170 386 176 400 174V200H0Z" fill="${land.front}"/>
+    <path d="${housePath(293, 174, 27, 24)}" fill="${land.house}"/>
+    ${halo}<rect x="306" y="162.5" width="6.5" height="6" rx="0.6" fill="${land.window}"/>
+  </svg>`;
+}
+
+// ------------------------------------------------------------ moving layers
+
+function clouds(model, rand, count, back) {
+  const { recipe, phase } = model;
+  const color = back ? cloudBackColor(recipe.tone, phase) : cloudColor(recipe.tone, phase);
+  const shapes = Object.values(CLOUDS);
   let out = "";
   for (let i = 0; i < count; i++) {
-    const width = back ? 70 + rand() * 45 : 110 + rand() * 70;
-    const y = back ? 8 + rand() * 46 : 18 + rand() * 56;
-    const base = back ? 100 + rand() * 50 : 60 + rand() * 30;
-    const duration = fast ? base / 3.2 : base;
-    // Spread clouds evenly over the loop so the sky never empties.
-    const delay = ((i + rand() * 0.6) / count) * duration;
-    out += `<g class="s-drift" style="animation-duration:${f(duration)}s;animation-delay:-${f(delay)}s">
-        <use href="#${uid}-cloud" x="0" y="${f(y)}" width="${f(width)}" height="${f(width / 2)}" opacity="${back ? 0.78 : 0.97}"/></g>`;
+    const scale = back ? 0.62 + rand() * 0.3 : 0.95 + rand() * 0.45;
+    const y = back ? 6 + rand() * 40 : 16 + rand() * 50;
+    const base = back ? 130 + rand() * 50 : 75 + rand() * 40;
+    const duration = recipe.wind ? base / 3 : base;
+    const delay = ((i + rand() * 0.5) / count) * duration;
+    const path = cloudPath(shapes[Math.floor(rand() * shapes.length)], 200 - 60 * scale, y, scale);
+    out += `<svg class="layer l-drift" style="animation-duration:${f(duration)}s;animation-delay:-${f(delay)}s" ${VIEW} aria-hidden="true"><path d="${path}" fill="${color}"/></svg>`;
   }
   return out;
 }
 
-function ceiling(uid) {
-  const parts = [
-    [-60, -42, 190],
-    [70, -50, 210],
-    [210, -44, 200],
-    [330, -48, 190],
-    [10, -20, 150],
-    [150, -26, 170],
-    [280, -22, 160],
-  ];
-  return `<g class="s-breathe">
-      <rect x="-40" y="-10" width="${W + 80}" height="22" fill="url(#${uid}-cloudfill)"/>
-      ${parts.map(([x, y, w]) => `<use href="#${uid}-cloud" x="${x}" y="${y}" width="${w}" height="${w / 2}"/>`).join("")}
-    </g>`;
+function tile(width, height, body) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${body}</svg>`;
+  return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
 }
 
-function rain(rand, count, { heavy, night, tilt }) {
-  const color = night ? "rgba(170,190,235,0.55)" : "rgba(225,238,255,0.7)";
-  let out = `<g transform="rotate(${f(tilt)} 200 100)" stroke="${color}" stroke-width="${heavy ? 1.6 : 1.2}" stroke-linecap="round">`;
+/** One sliding layer of tiled particles. Speed in px/s. */
+function particleLayer(image, width, height, speed, extraClass = "") {
+  const duration = height / speed;
+  return `<div class="p-fall ${extraClass}" style="--tile:${height}px;background-image:${image};background-size:${width}px ${height}px;animation-duration:${duration.toFixed(3)}s"></div>`;
+}
+
+function rainTile(rand, width, height, count, len, stroke, color) {
+  const strokes = [];
   for (let i = 0; i < count; i++) {
-    const x = -40 + rand() * (W + 80);
-    const len = heavy ? 12 + rand() * 8 : 8 + rand() * 6;
-    const duration = heavy ? 0.42 + rand() * 0.2 : 0.55 + rand() * 0.3;
-    out += `<line class="s-fall" style="animation-duration:${f(duration)}s;animation-delay:-${f(rand() * duration)}s" x1="${f(x)}" y1="-20" x2="${f(x)}" y2="${f(-20 + len)}"/>`;
+    const l = len * (0.8 + rand() * 0.4);
+    strokes.push([((i + rand() * 0.6) / count) * width, rand() * (height - l - 2) + 1, l]);
   }
-  return `${out}</g>`;
+  return tile(
+    width,
+    height,
+    `<path d="${strokesPath(strokes)}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" fill="none"/>`,
+  );
 }
 
-function snow(rand, count, night) {
-  let out = `<g fill="${night ? "#d9e2f5" : "#ffffff"}">`;
+function dotTile(rand, width, height, count, rMin, rMax, color) {
+  const dots = [];
   for (let i = 0; i < count; i++) {
-    const x = rand() * W;
-    const duration = 6 + rand() * 6;
-    const sway = 1.8 + rand() * 2;
-    out += `<g class="s-fall-slow" style="animation-duration:${f(duration)}s;animation-delay:-${f(rand() * duration)}s">
-        <circle class="s-sway" style="animation-duration:${f(sway)}s;animation-delay:-${f(rand() * sway)}s" cx="${f(x)}" cy="-10" r="${f(1 + rand() * 1.7)}" opacity="${f(0.7 + rand() * 0.3)}"/></g>`;
+    const r = rMin + rand() * (rMax - rMin);
+    dots.push([((i + rand() * 0.7) / count) * width, r + rand() * (height - 2 * r), r]);
   }
-  return `${out}</g>`;
+  return tile(width, height, `<path d="${dotsPath(dots)}" fill="${color}"/>`);
 }
 
-function hail(rand, count) {
-  let out = `<g fill="#eef6ff" stroke="#b9cde2" stroke-width="0.5">`;
-  for (let i = 0; i < count; i++) {
-    const duration = 0.6 + rand() * 0.25;
-    out += `<circle class="s-fall" style="animation-duration:${f(duration)}s;animation-delay:-${f(rand() * duration)}s" cx="${f(rand() * W)}" cy="-10" r="${f(1.5 + rand() * 0.9)}"/>`;
-  }
-  return `${out}</g>`;
-}
-
-function splashes(rand, count, night) {
-  let out = `<g fill="none" stroke="${night ? "rgba(170,190,235,0.5)" : "rgba(235,245,255,0.75)"}" stroke-width="0.8">`;
-  for (let i = 0; i < count; i++) {
-    const duration = 0.7 + rand() * 0.4;
-    out += `<ellipse class="s-splash" style="animation-duration:${f(duration)}s;animation-delay:-${f(rand() * duration)}s" cx="${f(10 + rand() * 380)}" cy="${f(180 + rand() * 14)}" rx="3.4" ry="1.1"/>`;
-  }
-  return `${out}</g>`;
-}
-
-function lightning(uid, rand) {
-  const bolts = [0, 1].map((i) => {
-    const x = 90 + rand() * 220;
-    const d = `M${f(x)} 34l-9 26h9l-11 30 22-36h-10l9-20z`;
-    return `<g class="s-bolt" style="animation-duration:${i ? 9.5 : 6.5}s;animation-delay:-${i ? 2 : 0}s">
-        <path d="${d}" fill="#c8d8ff" filter="url(#${uid}-glow)" opacity="0.9"/>
-        <path d="${d}" fill="#fffbe6"/></g>`;
-  });
-  return bolts.join("");
-}
-
-function birds(rand) {
-  let out = "";
-  for (let i = 0; i < 3; i++) {
-    const duration = 26 + rand() * 12;
-    const y = 50 + rand() * 40;
-    const flap = 0.45 + rand() * 0.25;
-    out += `<g class="s-fly" style="animation-duration:${f(duration)}s;animation-delay:-${f(rand() * duration)}s">
-        <g transform="translate(0 ${f(y)}) scale(${f(0.7 + rand() * 0.4)})">
-          <path class="s-flap" style="animation-duration:${f(flap)}s" d="M0 0q4-4 8 0q4-4 8 0" fill="none" stroke="#2d3b4c" stroke-width="1.5" stroke-linecap="round"/>
-        </g></g>`;
-  }
-  return out;
-}
-
-function shootingStar() {
-  return `<g class="s-shoot"><line x1="330" y1="22" x2="352" y2="12" stroke="#fffbe8" stroke-width="1.4" stroke-linecap="round"/></g>`;
-}
-
-function pine(x, base, h, color, snowCap) {
-  const p = (dx, dy) => `${f(x + dx * h)} ${f(base - dy * h)}`;
-  const tree = `M${p(0, 1)}L${p(0.3, 0.55)}H${f(x + 0.16 * h)}L${p(0.4, 0.14)}H${f(x - 0.4 * h)}L${p(-0.16, 0.55)}H${f(x - 0.3 * h)}Z`;
-  const cap = snowCap
-    ? `<path d="M${p(0, 1)}L${p(0.17, 0.75)}L${p(0.06, 0.78)}L${p(0, 0.72)}L${p(-0.06, 0.78)}L${p(-0.17, 0.75)}Z" fill="#ffffff" opacity="0.9"/>`
-    : "";
-  return `<g class="s-tree"><rect x="${f(x - 1)}" y="${f(base - 0.16 * h)}" width="2" height="${f(0.2 * h)}" fill="${color}"/>
-      <path d="${tree}" fill="${color}"/>${cap}</g>`;
-}
-
-function cabin(land, snowCover, cold, night) {
-  const smoke = cold
-    ? [0, 1.6, 3.2]
-        .map(
-          (d) =>
-            `<circle class="s-smoke" style="animation-delay:${d}s" cx="312" cy="144" r="3.2" fill="${night ? "#8c96aa" : "#eef2f5"}"/>`,
-        )
-        .join("")
-    : "";
-  const glow = land.lit
-    ? `<g class="s-flicker"><circle cx="308.5" cy="164" r="11" fill="${land.window}" opacity="0.45" filter="url(#__GLOW__)"/></g>`
-    : "";
-  return `${smoke}
-    <rect x="310" y="147" width="4.5" height="9" fill="${night ? "#2a2232" : "#6d3426"}"/>
-    <rect x="292" y="158" width="24" height="14" fill="${land.wall}"/>
-    <path d="M288.5 159.5 304 147.5 319.5 159.5Z" fill="${land.roof}" ${snowCover ? 'stroke="#fff" stroke-width="1.6" stroke-linejoin="round"' : ""}/>
-    <rect x="296" y="163.5" width="5" height="8.5" rx="0.6" fill="${night ? "#1d1724" : "#7a4a32"}"/>
-    ${glow}
-    <rect x="305" y="161.5" width="7" height="6" rx="0.6" fill="${land.window}"/>
-    <path d="M308.5 161.5v6M305 164.5h7" stroke="${land.wall}" stroke-width="0.8"/>`;
-}
-
-function landscape(uid, land, recipe, cold, phase) {
+function precipitation(model, rand) {
+  const { recipe, phase } = model;
   const night = phase === "night";
-  const trees = [
-    [26, 156, 18],
-    [38, 153, 24],
-    [51, 152, 16],
-    [236, 151, 20],
-    [249, 150, 26],
-    [262, 150, 17],
-    [357, 157, 19],
-    [370, 158, 14],
-  ]
-    .map(([x, y, h]) => pine(x, y, h, land.tree, recipe.snowCover))
-    .join("");
-  return `
-    <path d="M0 138C50 124 95 128 140 132S230 118 285 120 370 132 400 128V200H0Z" fill="${land.back}"/>
-    <path d="M0 160C45 150 90 146 140 152S240 148 290 150 375 160 400 156V200H0Z" fill="${land.mid}"/>
-    ${trees}
-    <path d="M0 180C60 170 120 172 175 176S280 168 335 170 385 176 400 174V200H0Z" fill="${land.front}"/>
-    ${cabin(land, recipe.snowCover, cold, night).replace("__GLOW__", `${uid}-glow`)}`;
+  const tilt = Math.min(24, 5 + (model.windKmh || 0) * 0.4) * (model.windFromWest ? -1 : 1);
+  const layers = [];
+  if (recipe.rain) {
+    const heavy = recipe.rain > 60;
+    const near = night ? "rgba(185,200,230,0.6)" : `rgba(255,255,255,${heavy ? 0.7 : 0.6})`;
+    const far = night ? "rgba(185,200,230,0.32)" : "rgba(255,255,255,0.36)";
+    layers.push(particleLayer(rainTile(rand, 56, 80, heavy ? 4 : 2, 10, 1, far), 56, 80, heavy ? 420 : 330));
+    layers.push(particleLayer(rainTile(rand, 90, 120, heavy ? 4 : 2, 16, 1.3, near), 90, 120, heavy ? 640 : 520));
+    if (heavy) layers.push(particleLayer(rainTile(rand, 90, 130, 3, 20, 1.6, near), 90, 130, 760));
+  }
+  if (recipe.hail) {
+    layers.push(particleLayer(dotTile(rand, 60, 60, 4, 1.4, 2.2, night ? "#c4cfe0" : "#f4f8fb"), 60, 60, 520));
+  }
+  const tilted = layers.length
+    ? `<div class="layer p-wrap" style="transform:rotate(${f(tilt)}deg)">${layers.join("")}</div>`
+    : "";
+  let snow = "";
+  if (recipe.snow) {
+    const color = night ? "#d7deeb" : "#ffffff";
+    snow = `<div class="layer p-wrap p-sway" style="animation-duration:3.4s">${particleLayer(dotTile(rand, 70, 70, 4, 1, 1.6, color), 70, 70, 22)}</div>
+      <div class="layer p-wrap p-sway" style="animation-duration:4.6s;animation-delay:-1.3s">${particleLayer(dotTile(rand, 110, 110, recipe.snow > 40 ? 5 : 3, 1.8, 2.8, color), 110, 110, 38)}</div>`;
+  }
+  return tilted + snow;
 }
 
-function fog(rand, night) {
-  const color = night ? "#7d8699" : "#ffffff";
-  return [116, 138, 156, 176]
-    .map((y, i) => {
-      const duration = 14 + rand() * 12;
-      return `<g class="s-fog" style="animation-duration:${f(duration)}s;animation-delay:-${f(rand() * duration)}s">
-        <rect x="-90" y="${y}" width="580" height="${18 + i * 3}" rx="10" fill="${color}" opacity="${f(0.32 + i * 0.07)}" filter="url(#__FOGBLUR__)"/></g>`;
+function stars(model, rand) {
+  const { phase, recipe } = model;
+  const base = phase === "night" ? Math.max(0, 1 - recipe.gloom * 1.5) : phase === "day" ? 0 : Math.max(0, 0.35 - recipe.gloom);
+  if (base < 0.25) return ""; // hidden behind cloud anyway; skip the layers
+  return [0, 1]
+    .map((i) => {
+      const dots = [];
+      for (let n = 0; n < 22; n++) dots.push([rand() * W, rand() * 110, 0.5 + rand() * 0.8]);
+      return `<svg class="layer l-twinkle" style="animation-duration:${i ? 4.7 : 3.3}s;animation-delay:-${i * 1.7}s" ${VIEW} aria-hidden="true"><path d="${dotsPath(dots)}" fill="#f4f1e6" fill-opacity="${f(base)}"/></svg>`;
     })
     .join("");
 }
 
+function fog(model) {
+  const color = model.phase === "night" ? "120,130,150" : "246,248,249";
+  return [
+    [52, 22, 18],
+    [70, 26, 26],
+  ]
+    .map(
+      ([top, height, duration], i) =>
+        `<div class="fog-band" style="top:${top}%;height:${height}%;animation-duration:${duration}s;animation-delay:-${i * 7}s;background:linear-gradient(180deg, rgba(${color},0) 0%, rgba(${color},0.62) 45%, rgba(${color},0.62) 60%, rgba(${color},0) 100%)"></div>`,
+    )
+    .join("");
+}
+
 function wind(rand) {
-  let out = `<g fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" stroke-linecap="round">`;
-  for (let i = 0; i < 4; i++) {
-    const y = 60 + i * 26 + rand() * 10;
-    const duration = 3.4 + rand() * 1.8;
-    out += `<g class="s-gust" style="animation-duration:${f(duration)}s;animation-delay:-${f(rand() * duration)}s">
-        <path d="M0 ${f(y)}c30-8 60 8 90 0s50-10 70-2c8 4 4 12-4 10-6-2-4-8 2-8"/></g>`;
-  }
-  return `${out}</g>`;
+  return [0, 1]
+    .map((i) => {
+      const strokes = [0, 1]
+        .map((n) => {
+          const y = 70 + i * 34 + n * 22 + rand() * 8;
+          const x = 120 + rand() * 120;
+          return `M${f(x)} ${f(y)}c22-6 44 6 66 0s38-8 52-2c6 3 3 9-3 8-4-1-3-6 2-6`;
+        })
+        .join("");
+      const duration = 3.6 + rand() * 1.6;
+      return `<svg class="layer l-gust" style="animation-duration:${f(duration)}s;animation-delay:-${f(i * duration * 0.5)}s" ${VIEW} aria-hidden="true"><path d="${strokes}" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+    })
+    .join("");
+}
+
+function lightning(rand) {
+  const x = 110 + rand() * 180;
+  return `<svg class="layer l-bolt" ${VIEW} aria-hidden="true"><path d="${boltPath(x, 34)}" fill="#fff4cf"/></svg>
+    <div class="layer l-flash"></div>`;
+}
+
+function shootingStar() {
+  return `<svg class="layer l-shoot" ${VIEW} aria-hidden="true"><path d="M330 24l26-12" stroke="#f4f1e6" stroke-width="1.3" stroke-linecap="round"/></svg>`;
 }
 
 /**
- * Build the scene SVG.
+ * Build the scene's layers.
  *
  * model: { uid, condition, recipe, phase, body ("sun" | "moon"), progress,
- *          moonPhase, southern, cold, label }
+ *          moonPhase, southern, windKmh, windFromWest, label }
  */
 export function renderScene(model) {
-  const { uid, recipe, phase } = model;
-  const night = phase === "night";
+  const { recipe, phase } = model;
   const rand = seededRandom(`${model.condition}|${phase}`);
-  const [skyTop, skyMid, skyBottom] = skyGradient(phase, recipe.gloom, recipe.storm, recipe.fog);
-  const [cloudTop, cloudBottom] = cloudColors(recipe.tone, phase);
   const land = landPalette(phase, recipe.snowCover, recipe.gloom);
-  const position = arcPosition(model.progress);
-  const tilt = Math.min(28, 6 + (model.windKmh || 0) * 0.45);
-
-  const starOpacity = night ? Math.max(0, 1 - recipe.gloom * 1.4) : phase === "day" ? 0 : Math.max(0, 0.35 - recipe.gloom);
-  const showBody = recipe.celestial > 0.05;
-  const body =
-    model.body === "moon"
-      ? moonBody(uid, model.moonPhase, model.southern, recipe.celestial)
-      : sunBody(uid, phase, recipe.celestial);
-
-  const backCount = Math.max(0, Math.round(recipe.clouds * 0.5));
-  const frontCount = Math.max(0, recipe.clouds - backCount);
-
-  return `<svg class="sky" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${model.label}">
-    <defs>
-      <linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="${skyTop}"/><stop offset="0.55" stop-color="${skyMid}"/><stop offset="1" stop-color="${skyBottom}"/>
-      </linearGradient>
-      <radialGradient id="${uid}-sunglow"><stop offset="0" stop-color="#fff4c4" stop-opacity="0.95"/><stop offset="0.35" stop-color="#ffe08a" stop-opacity="0.45"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${uid}-sunshine" cx="0.38" cy="0.35" r="0.7"><stop offset="0" stop-color="#fff9df" stop-opacity="0.9"/><stop offset="0.6" stop-color="#fff9df" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${uid}-moonglow"><stop offset="0" stop-color="#e8f0ff" stop-opacity="0.45"/><stop offset="1" stop-color="#e8f0ff" stop-opacity="0"/></radialGradient>
-      <linearGradient id="${uid}-cloudfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cloudTop}"/><stop offset="1" stop-color="${cloudBottom}"/></linearGradient>
-      <filter id="${uid}-glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3"/></filter>
-      <filter id="${uid}-fogblur" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>
-      ${cloudSymbol(`${uid}-cloud`, `url(#${uid}-cloudfill)`)}
-    </defs>
-    <rect width="${W}" height="${H}" fill="url(#${uid}-sky)"/>
-    ${starOpacity > 0.02 ? stars(rand, 46, f(starOpacity)) : ""}
-    ${night && model.condition === "clear-night" ? shootingStar() : ""}
-    <g id="${uid}-celestial" transform="translate(${f(position.x)} ${f(position.y)})">${showBody ? body : ""}</g>
-    ${clouds(uid, rand, backCount, { back: true, fast: recipe.wind })}
-    ${recipe.overcast ? ceiling(uid) : ""}
-    ${recipe.rain ? rain(rand, recipe.rain, { heavy: recipe.rain > 60, night, tilt }) : ""}
-    ${recipe.snow ? snow(rand, recipe.snow, night) : ""}
-    ${recipe.hail ? hail(rand, recipe.hail) : ""}
-    ${clouds(uid, rand, frontCount, { back: false, fast: recipe.wind })}
-    ${recipe.lightning ? lightning(uid, rand) : ""}
-    ${recipe.birds && phase === "day" ? birds(rand) : ""}
-    ${landscape(uid, land, recipe, model.cold, phase)}
-    ${recipe.rain ? splashes(rand, recipe.rain > 60 ? 16 : 9, night) : ""}
-    ${recipe.fog ? fog(rand, night).replaceAll("__FOGBLUR__", `${uid}-fogblur`) : ""}
+  const backCount = Math.round(recipe.clouds * 0.45);
+  const frontCount = recipe.clouds - backCount;
+  return `<div class="sky" role="img" aria-label="${model.label}">
+    ${background(model, land)}
+    ${stars(model, rand)}
+    ${phase === "night" && model.condition === "clear-night" ? shootingStar() : ""}
+    ${clouds(model, rand, backCount, true)}
+    ${clouds(model, rand, frontCount, false)}
+    ${recipe.lightning ? lightning(rand) : ""}
+    ${precipitation(model, rand)}
+    ${foreground(land)}
+    ${recipe.fog ? fog(model) : ""}
     ${recipe.wind ? wind(rand) : ""}
-    ${recipe.exceptional ? `<rect width="${W}" height="${H}" fill="#ff3b30" opacity="0.13"/>` : ""}
-    ${recipe.lightning ? `<rect class="s-flash" style="animation-duration:6.5s" width="${W}" height="${H}" fill="#eef3ff"/>` : ""}
-  </svg>`;
+  </div>`;
 }

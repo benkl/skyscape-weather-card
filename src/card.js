@@ -14,11 +14,11 @@ import {
 } from "./format.js";
 import { GLYPHS, weatherIcon } from "./icons.js";
 import { languageOf, t } from "./i18n.js";
-import { arcPosition, renderScene, sceneKey } from "./scene.js";
+import { arcPosition, inkText, renderScene, sceneKey } from "./scene.js";
 import { STYLES } from "./styles.js";
 import { celestialProgress, isDaylight, moonPhase, skyPhase, sunTimes } from "./sun.js";
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 
 const FEATURE_DAILY = 1;
 const FEATURE_HOURLY = 2;
@@ -258,8 +258,9 @@ export class SkyscapeWeatherCard extends HTMLElement {
       progress,
       moonPhase: moonPhase(now),
       southern: lat < 0,
-      cold: temperatureC !== null && temperatureC <= 10,
       windKmh,
+      // Meteorological bearing is where wind comes from; 180–360° blows east.
+      windFromWest: Number(stateObj.attributes.wind_bearing ?? 0) % 360 > 180,
       label: esc(`${this._conditionLabel(stateObj, condition)}, ${formatTemperature(this._hass, stateObj.attributes.temperature)}`),
     };
   }
@@ -337,8 +338,8 @@ export class SkyscapeWeatherCard extends HTMLElement {
     const model = this._sceneModel(stateObj);
     const key = sceneKey(model);
     if (key !== this._sceneKey || !top.querySelector(".scene")) {
-      top.innerHTML = `<div class="scene clickable ${model.recipe.wind ? "wind-on" : ""}">${renderScene(model)}
-          <div class="scrim"></div><div class="overlay"></div></div>`;
+      top.innerHTML = `<div class="scene clickable ${inkText(model) ? "ink" : ""}">${renderScene(model)}
+          <div class="overlay"></div></div>`;
       this._sceneKey = key;
     } else {
       this._placeCelestial();
@@ -352,7 +353,7 @@ export class SkyscapeWeatherCard extends HTMLElement {
       </div>
       <div class="ov-right">
         ${today ? `<div>${esc(t(hass, "high_low", formatTemperature(hass, today.temperature), formatTemperature(hass, today.templow)))}</div>` : ""}
-        ${feels !== undefined && feels !== null ? `<div>${esc(t(hass, "feels_like"))} <b>${formatTemperature(hass, feels)}</b></div>` : ""}
+        ${feels !== undefined && feels !== null ? `<div><span class="muted">${esc(t(hass, "feels_like"))}</span> ${formatTemperature(hass, feels)}</div>` : ""}
       </div>`;
   }
 
@@ -429,7 +430,7 @@ export class SkyscapeWeatherCard extends HTMLElement {
       <svg viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true">
         <line x1="0" y1="36" x2="160" y2="36" stroke="var(--divider-color, rgba(127,127,127,0.3))" stroke-width="1"/>
         <path d="M6 36Q80 -10 154 36" fill="none" stroke="var(--secondary-text-color)" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.6" vector-effect="non-scaling-stroke"/>
-        ${up ? `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="5" fill="#ffc83d" stroke="#ffb020" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : ""}
+        ${up ? `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="5" fill="#f0b94a"/>` : ""}
       </svg>
       <div class="time right">${esc(formatClock(hass, times.sunset))}<small>${esc(t(hass, "sunset"))}</small></div></div>`;
   }
@@ -487,9 +488,9 @@ export class SkyscapeWeatherCard extends HTMLElement {
         <div class="h-cols" style="grid-template-columns:repeat(${n}, ${HOUR_WIDTH}px)">${cols}</div>
         <svg class="h-curve" width="${width}" height="54" viewBox="0 0 ${width} 54" aria-hidden="true">
           <defs><linearGradient id="${gid}" x1="0" x2="${width}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs>
-          <path d="${area}" fill="url(#${gid})" opacity="0.14"/>
-          <path d="${path}" fill="none" stroke="url(#${gid})" stroke-width="2.6" stroke-linecap="round"/>
-          ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(1)}" r="2.6" fill="${temperatureColor(toCelsius(temps[i], unit))}"/><text x="${x}" y="${(y - 7).toFixed(1)}">${formatTemperature(hass, temps[i])}</text>`).join("")}
+          <path d="${area}" fill="url(#${gid})" opacity="0.1"/>
+          <path d="${path}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round"/>
+          ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(1)}" r="2.4" fill="${temperatureColor(toCelsius(temps[i], unit))}"/><text x="${x}" y="${(y - 7).toFixed(1)}">${formatTemperature(hass, temps[i])}</text>`).join("")}
         </svg>${rain}</div></div></div>`;
   }
 
