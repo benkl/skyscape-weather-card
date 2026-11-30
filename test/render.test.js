@@ -253,8 +253,11 @@ test("compact layout is complete and dense", async () => {
   for (const part of ["c-summary", "c-metrics", "c-chart", "c-days"]) assert.match(html, new RegExp(`class="${part}"`));
   assert.ok(!/undefined|NaN/.test(html));
   assert.equal((html.match(/class="c-day[ "]/g) || []).length, 7);
-  // The daily high and low are labelled once each, never next to a duplicate tick.
+  // Icons, temperatures and times share one grid; the high and low are dots on the curve.
   const chart = microChart(ctx, hours);
-  assert.equal((chart.match(/class="ext"/g) || []).length, 2);
-  assert.equal((chart.match(/>21,5°<|>22°</g) || []).length, 1);
+  const lefts = (cls) => [...chart.split(`class="${cls}"`)[1].split("</div>")[0].matchAll(/<span style="left:([\d.]+)%/g)].map((m) => m[1]);
+  assert.ok(lefts("c-icons").length >= 5);
+  assert.deepEqual(lefts("c-temps"), lefts("c-icons"));
+  assert.deepEqual(lefts("c-times"), lefts("c-icons"));
+  assert.equal((chart.match(/<i class="(hi|lo)"/g) || []).length, 2);
 });

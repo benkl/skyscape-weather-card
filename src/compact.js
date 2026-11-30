@@ -2,7 +2,8 @@
 //
 //   summary line        "Rain likely from 15:00 (80 %) · Gusts up to 55 km/h around 20:00"
 //   metric strip        humidity · wind · UV · pressure · sunrise–sunset
-//   24 h micro-chart    temperature curve + precipitation bars, fits the width (no scrolling)
+//   24 h micro-chart    temperature curve + precipitation bars, fits the width (no scrolling);
+//                       icons, temperatures and times share one 4-hourly grid, high/low are dots
 //   day columns         day · icon · high/low · rain chance or amount
 //
 // Everything is plain HTML/SVG without animation; it adapts to the data the
@@ -61,11 +62,16 @@ export function microChart(ctx, hours) {
   const H = 38;
   const temps = hours.map((h) => num(h.temperature));
   const valid = temps.filter((v) => v !== null);
-  const min = Math.min(...valid);
-  const span = Math.max(1, Math.max(...valid) - min);
+  const tMax = Math.max(...valid);
+  const tMin = Math.min(...valid);
+  // At least 4 degrees of vertical range so a flat day stays calm, centred in the band.
+  const span = Math.max(4, tMax - tMin);
+  const base = (tMax + tMin) / 2 - span / 2;
+  const TOP = 15; // room above for the labels
+  const BAND = 17; // curve height; rain bars sit underneath
   const x = (i) => ((i + 0.5) / n) * W;
-  const y = (v) => 13 + (1 - (v - min) / span) * 15;
-  const pts = temps.map((v, i) => [x(i), y(v ?? min)]);
+  const y = (v) => TOP + (1 - (v - base) / span) * BAND;
+  const pts = temps.map((v, i) => [x(i), y(v ?? tMin)]);
 
   const prob = hours.some((h) => num(h.precipitation_probability) !== null);
   const amounts = hours.map((h) => num(h.precipitation) ?? 0);
@@ -85,33 +91,31 @@ export function microChart(ctx, hours) {
     .map((v, i) => `<stop offset="${(x(i) / W).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`)
     .join("");
 
-  // Labels every few hours, plus the extremes.
+  // One regular grid for icons, temperatures and times; each label rides just above the curve.
   const step = Math.max(1, Math.round(n / 6));
-  const hi = temps.indexOf(Math.max(...valid));
-  const lo = temps.indexOf(Math.min(...valid));
-  // Regular ticks; the high and low replace the nearest tick instead of crowding it.
   const ticks = Array.from({ length: Math.ceil(n / step) }, (_, k) => k * step).filter((i) => i < n);
-  const labelled = new Set(ticks);
-  for (const ext of [hi, lo]) {
-    const near = ticks.find((i) => Math.abs(i - ext) < step / 2 + 0.5 && i !== hi && i !== lo);
-    if (near !== undefined) labelled.delete(near);
-    labelled.add(ext);
-  }
-  const tempLabels = [...labelled]
-    .filter((i) => i < n && temps[i] !== null)
+  const pct = (i) => ((x(i) / W) * 100).toFixed(2);
+  const tempLabels = ticks
+    .filter((i) => temps[i] !== null)
     .map(
       (i) =>
-        `<span class="${i === hi || i === lo ? "ext" : ""}" style="left:${((x(i) / W) * 100).toFixed(2)}%;top:${((y(temps[i]) / H) * 100 - 30).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`,
+        `<span style="left:${pct(i)}%;top:${(((y(temps[i]) - 8) / H) * 100).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`,
     )
+    .join("");
+  // The day's high and low are marked on the curve itself instead of shifting a label.
+  const hi = temps.indexOf(tMax);
+  const lo = temps.indexOf(tMin);
+  const marks = (tMax - tMin >= 1 ? [hi, lo] : [])
+    .map((i) => `<i class="${i === hi ? "hi" : "lo"}" style="left:${pct(i)}%;top:${((y(temps[i]) / H) * 100).toFixed(1)}%" title="${esc(formatTemperature(hass, temps[i]))}"></i>`)
     .join("");
   const times = ticks
     .map(
       (i) =>
-        `<span style="left:${((x(i) / W) * 100).toFixed(2)}%">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`,
+        `<span style="left:${pct(i)}%">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`,
     )
     .join("");
   const icons = ticks
-    .map((i) => `<span style="left:${((x(i) / W) * 100).toFixed(2)}%">${weatherIcon(hours[i].condition, !isDaylight(new Date(hours[i].datetime), ctx.lat, ctx.lon))}</span>`)
+    .map((i) => `<span style="left:${pct(i)}%">${weatherIcon(hours[i].condition, !isDaylight(new Date(hours[i].datetime), ctx.lat, ctx.lon))}</span>`)
     .join("");
 
   return `<div class="c-chart">
@@ -122,7 +126,7 @@ export function microChart(ctx, hours) {
           ${rain}
           <path d="${smoothPath(pts)}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
         </svg>
-        <div class="c-temps">${tempLabels}</div>
+        <div class="c-temps">${marks}${tempLabels}</div>
       </div>
       <div class="c-times">${times}</div>
     </div>`;

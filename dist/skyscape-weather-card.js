@@ -1153,11 +1153,15 @@ function microChart(ctx, hours) {
   const H = 38;
   const temps = hours.map((h) => num2(h.temperature));
   const valid = temps.filter((v) => v !== null);
-  const min = Math.min(...valid);
-  const span = Math.max(1, Math.max(...valid) - min);
+  const tMax = Math.max(...valid);
+  const tMin = Math.min(...valid);
+  const span = Math.max(4, tMax - tMin);
+  const base = (tMax + tMin) / 2 - span / 2;
+  const TOP = 15;
+  const BAND2 = 17;
   const x = (i) => (i + 0.5) / n * W2;
-  const y = (v) => 13 + (1 - (v - min) / span) * 15;
-  const pts = temps.map((v, i) => [x(i), y(v ?? min)]);
+  const y = (v) => TOP + (1 - (v - base) / span) * BAND2;
+  const pts = temps.map((v, i) => [x(i), y(v ?? tMin)]);
   const prob = hours.some((h) => num2(h.precipitation_probability) !== null);
   const amounts = hours.map((h) => num2(h.precipitation) ?? 0);
   const maxAmount = Math.max(1, ...amounts);
@@ -1171,22 +1175,18 @@ function microChart(ctx, hours) {
   const gid = `${uid}-mgrad`;
   const stops = temps.map((v, i) => `<stop offset="${(x(i) / W2).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`).join("");
   const step = Math.max(1, Math.round(n / 6));
-  const hi = temps.indexOf(Math.max(...valid));
-  const lo = temps.indexOf(Math.min(...valid));
   const ticks = Array.from({ length: Math.ceil(n / step) }, (_, k) => k * step).filter((i) => i < n);
-  const labelled = new Set(ticks);
-  for (const ext of [hi, lo]) {
-    const near = ticks.find((i) => Math.abs(i - ext) < step / 2 + 0.5 && i !== hi && i !== lo);
-    if (near !== void 0) labelled.delete(near);
-    labelled.add(ext);
-  }
-  const tempLabels = [...labelled].filter((i) => i < n && temps[i] !== null).map(
-    (i) => `<span class="${i === hi || i === lo ? "ext" : ""}" style="left:${(x(i) / W2 * 100).toFixed(2)}%;top:${(y(temps[i]) / H * 100 - 30).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`
+  const pct = (i) => (x(i) / W2 * 100).toFixed(2);
+  const tempLabels = ticks.filter((i) => temps[i] !== null).map(
+    (i) => `<span style="left:${pct(i)}%;top:${((y(temps[i]) - 8) / H * 100).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`
   ).join("");
+  const hi = temps.indexOf(tMax);
+  const lo = temps.indexOf(tMin);
+  const marks = (tMax - tMin >= 1 ? [hi, lo] : []).map((i) => `<i class="${i === hi ? "hi" : "lo"}" style="left:${pct(i)}%;top:${(y(temps[i]) / H * 100).toFixed(1)}%" title="${esc(formatTemperature(hass, temps[i]))}"></i>`).join("");
   const times = ticks.map(
-    (i) => `<span style="left:${(x(i) / W2 * 100).toFixed(2)}%">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`
+    (i) => `<span style="left:${pct(i)}%">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`
   ).join("");
-  const icons = ticks.map((i) => `<span style="left:${(x(i) / W2 * 100).toFixed(2)}%">${weatherIcon(hours[i].condition, !isDaylight(new Date(hours[i].datetime), ctx.lat, ctx.lon))}</span>`).join("");
+  const icons = ticks.map((i) => `<span style="left:${pct(i)}%">${weatherIcon(hours[i].condition, !isDaylight(new Date(hours[i].datetime), ctx.lat, ctx.lon))}</span>`).join("");
   return `<div class="c-chart">
       <div class="c-icons">${icons}</div>
       <div class="c-plot">
@@ -1195,7 +1195,7 @@ function microChart(ctx, hours) {
           ${rain}
           <path d="${smoothPath(pts)}" fill="none" stroke="url(#${gid})" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
         </svg>
-        <div class="c-temps">${tempLabels}</div>
+        <div class="c-temps">${marks}${tempLabels}</div>
       </div>
       <div class="c-times">${times}</div>
     </div>`;
@@ -1809,7 +1809,9 @@ var STYLES = `${BENKL_CSS}
 .c-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .c-temps { position: absolute; inset: 0; }
 .c-temps span { font-size: var(--bk-text-micro); font-weight: var(--bk-weight-medium); transform: translate(-50%, -50%); }
-.c-temps span.ext { font-weight: var(--bk-weight-strong); }
+.c-temps i { position: absolute; width: 5px; height: 5px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--card-background-color, var(--ha-card-background, #fff)); box-shadow: 0 0 0 1.5px currentColor; }
+.c-temps i.lo { color: var(--secondary-text-color); }
 .c-times { height: 12px; }
 .c-times span { font-size: var(--bk-text-micro); color: var(--secondary-text-color); }
 
@@ -1829,7 +1831,7 @@ var STYLES = `${BENKL_CSS}
 `;
 
 // src/card.js
-var VERSION = "1.5.0";
+var VERSION = "1.5.1";
 var FEATURE_DAILY = 1;
 var FEATURE_HOURLY = 2;
 var FEATURE_TWICE_DAILY = 4;

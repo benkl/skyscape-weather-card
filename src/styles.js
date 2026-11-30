@@ -208,7 +208,9 @@ export const STYLES = `${BENKL_CSS}
 .c-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .c-temps { position: absolute; inset: 0; }
 .c-temps span { font-size: var(--bk-text-micro); font-weight: var(--bk-weight-medium); transform: translate(-50%, -50%); }
-.c-temps span.ext { font-weight: var(--bk-weight-strong); }
+.c-temps i { position: absolute; width: 5px; height: 5px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--card-background-color, var(--ha-card-background, #fff)); box-shadow: 0 0 0 1.5px currentColor; }
+.c-temps i.lo { color: var(--secondary-text-color); }
 .c-times { height: 12px; }
 .c-times span { font-size: var(--bk-text-micro); color: var(--secondary-text-color); }
 
