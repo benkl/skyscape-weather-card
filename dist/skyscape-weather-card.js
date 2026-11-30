@@ -1144,10 +1144,14 @@ function metricStrip(ctx) {
   }
   return items.length ? `<div class="c-metrics">${items.join("")}</div>` : "";
 }
-function microChart(ctx, hours) {
+var colCenter = (k, cols) => `calc((100% - ${(cols - 1) * 2}px) / ${cols} * ${k + 0.5} + ${k * 2}px)`;
+function microChart(ctx, allHours, columns = 7) {
   const { hass, stateObj, uid } = ctx;
+  const cols = columns >= 4 ? columns : 7;
+  const hours = allHours.slice(0, Math.max(1, Math.round(24 / (cols - 1))) * (cols - 1) + 1);
   const n = hours.length;
   if (n < 3) return "";
+  const step = (n - 1) / (cols - 1);
   const unit = stateObj.attributes.temperature_unit;
   const W2 = 240;
   const H = 38;
@@ -1159,7 +1163,8 @@ function microChart(ctx, hours) {
   const base = (tMax + tMin) / 2 - span / 2;
   const TOP = 15;
   const BAND2 = 17;
-  const x = (i) => (i + 0.5) / n * W2;
+  const x = (i) => (0.5 + i / step) / cols * W2;
+  const slot = W2 / cols / step;
   const y = (v) => TOP + (1 - (v - base) / span) * BAND2;
   const pts = temps.map((v, i) => [x(i), y(v ?? tMin)]);
   const prob = hours.some((h) => num2(h.precipitation_probability) !== null);
@@ -1170,23 +1175,25 @@ function microChart(ctx, hours) {
     if (v <= 0) return "";
     const bh = Math.max(1.5, v * 10);
     const snow = /snow/.test(h.condition ?? "");
-    return `<rect x="${(x(i) - W2 / n * 0.3).toFixed(2)}" y="${(H - bh).toFixed(2)}" width="${(W2 / n * 0.6).toFixed(2)}" height="${bh.toFixed(2)}" rx="0.6" fill="${snow ? "#8fb3d1" : "#5b9bd5"}" opacity="${isWet(h) ? 0.85 : 0.45}"/>`;
+    return `<rect x="${(x(i) - slot * 0.3).toFixed(2)}" y="${(H - bh).toFixed(2)}" width="${(slot * 0.6).toFixed(2)}" height="${bh.toFixed(2)}" rx="0.6" fill="${snow ? "#8fb3d1" : "#5b9bd5"}" opacity="${isWet(h) ? 0.85 : 0.45}"/>`;
   }).join("");
   const gid = `${uid}-mgrad`;
   const stops = temps.map((v, i) => `<stop offset="${(x(i) / W2).toFixed(3)}" stop-color="${temperatureColor(toCelsius(v, unit))}"/>`).join("");
-  const step = Math.max(1, Math.round(n / 6));
-  const ticks = Array.from({ length: Math.ceil(n / step) }, (_, k) => k * step).filter((i) => i < n);
-  const pct = (i) => (x(i) / W2 * 100).toFixed(2);
+  const ticks = Array.from({ length: cols }, (_, k) => Math.round(k * step));
+  const at = (i) => {
+    const k = ticks.indexOf(i);
+    return k >= 0 ? colCenter(k, cols) : `${(x(i) / W2 * 100).toFixed(2)}%`;
+  };
   const tempLabels = ticks.filter((i) => temps[i] !== null).map(
-    (i) => `<span style="left:${pct(i)}%;top:${((y(temps[i]) - 8) / H * 100).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`
+    (i) => `<span style="left:${at(i)};top:${((y(temps[i]) - 8) / H * 100).toFixed(1)}%">${formatTemperature(hass, temps[i])}</span>`
   ).join("");
   const hi = temps.indexOf(tMax);
   const lo = temps.indexOf(tMin);
-  const marks = (tMax - tMin >= 1 ? [hi, lo] : []).map((i) => `<i class="${i === hi ? "hi" : "lo"}" style="left:${pct(i)}%;top:${(y(temps[i]) / H * 100).toFixed(1)}%" title="${esc(formatTemperature(hass, temps[i]))}"></i>`).join("");
+  const marks = (tMax - tMin >= 1 ? [hi, lo] : []).map((i) => `<i class="${i === hi ? "hi" : "lo"}" style="left:${at(i)};top:${(y(temps[i]) / H * 100).toFixed(1)}%" title="${esc(formatTemperature(hass, temps[i]))}"></i>`).join("");
   const times = ticks.map(
-    (i) => `<span style="left:${pct(i)}%">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`
+    (i) => `<span style="left:${at(i)}">${esc(i === 0 ? t(hass, "now") : formatHour(hass, new Date(hours[i].datetime)))}</span>`
   ).join("");
-  const icons = ticks.map((i) => `<span style="left:${pct(i)}%">${weatherIcon(hours[i].condition, !isDaylight(new Date(hours[i].datetime), ctx.lat, ctx.lon))}</span>`).join("");
+  const icons = ticks.map((i) => `<span style="left:${at(i)}">${weatherIcon(hours[i].condition, !isDaylight(new Date(hours[i].datetime), ctx.lat, ctx.lon))}</span>`).join("");
   return `<div class="c-chart">
       <div class="c-icons">${icons}</div>
       <div class="c-plot">
@@ -1200,11 +1207,15 @@ function microChart(ctx, hours) {
       <div class="c-times">${times}</div>
     </div>`;
 }
+function visibleDays(ctx, daily, count) {
+  const todayKey = dayKey(ctx.hass, ctx.now);
+  return (daily ?? []).filter((d) => dayKey(ctx.hass, new Date(d.datetime)) >= todayKey).slice(0, count);
+}
 function dayColumns(ctx, daily, count) {
   const { hass, stateObj } = ctx;
   const unit = stateObj.attributes.temperature_unit;
   const todayKey = dayKey(hass, ctx.now);
-  const days = daily.filter((d) => dayKey(hass, new Date(d.datetime)) >= todayKey).slice(0, count);
+  const days = visibleDays(ctx, daily, count);
   if (!days.length) return "";
   const cols = days.map((d) => {
     const date = new Date(d.datetime);
@@ -1226,12 +1237,14 @@ function dayColumns(ctx, daily, count) {
 function compactBodyHtml(ctx, hours, daily, config) {
   const parts = [];
   if (config.show_summary) {
-    const items = insights(ctx, hours, daily).slice(0, 2);
+    const items = insights(ctx, hours.slice(0, 24), daily).slice(0, 2);
     if (items.length) parts.push(`<div class="c-summary">${items.map((i) => esc(i.text)).join(" \xB7 ")}</div>`);
   }
   if (config.show_details) parts.push(metricStrip(ctx));
-  if (config.show_hourly && hours.length) parts.push(microChart(ctx, hours.slice(0, 24)));
-  if (config.show_daily && daily?.length) parts.push(dayColumns(ctx, daily, Math.min(config.days, 7)));
+  const count = Math.min(config.days, 7);
+  const columns = config.show_daily ? visibleDays(ctx, daily, count).length : 7;
+  if (config.show_hourly && hours.length) parts.push(microChart(ctx, hours, columns));
+  if (config.show_daily && daily?.length) parts.push(dayColumns(ctx, daily, count));
   return parts.join("");
 }
 
@@ -1831,7 +1844,7 @@ var STYLES = `${BENKL_CSS}
 `;
 
 // src/card.js
-var VERSION = "1.5.1";
+var VERSION = "1.5.2";
 var FEATURE_DAILY = 1;
 var FEATURE_HOURLY = 2;
 var FEATURE_TWICE_DAILY = 4;
@@ -2161,7 +2174,7 @@ var SkyscapeWeatherCard = class extends HTMLElement {
     const ctx = this._ctx(stateObj);
     const hours = upcomingHours(this._forecast.hourly, ctx.now, c.hours);
     const daily = this._daily();
-    if (this._compact) return compactBodyHtml(ctx, upcomingHours(this._forecast.hourly, ctx.now, 24), daily, c);
+    if (this._compact) return compactBodyHtml(ctx, upcomingHours(this._forecast.hourly, ctx.now, 26), daily, c);
     const parts = [];
     if (c.show_summary && (hours.length || daily?.length)) parts.push(summaryHtml(ctx, hours, daily));
     if (c.show_details) parts.push(this._detailsHtml(stateObj));

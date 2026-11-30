@@ -9,7 +9,7 @@ import { arcPosition, inkText, renderScene, sceneKey } from "./scene.js";
 import { STYLES } from "./styles.js";
 import { celestialProgress, isDaylight, moonPhase, skyPhase, sunTimes } from "./sun.js";
 
-export const VERSION = "1.5.1";
+export const VERSION = "1.5.2";
 
 const FEATURE_DAILY = 1;
 const FEATURE_HOURLY = 2;
@@ -391,7 +391,7 @@ export class SkyscapeWeatherCard extends HTMLElement {
     const ctx = this._ctx(stateObj);
     const hours = upcomingHours(this._forecast.hourly, ctx.now, c.hours);
     const daily = this._daily();
-    if (this._compact) return compactBodyHtml(ctx, upcomingHours(this._forecast.hourly, ctx.now, 24), daily, c);
+    if (this._compact) return compactBodyHtml(ctx, upcomingHours(this._forecast.hourly, ctx.now, 26), daily, c);
     const parts = [];
     if (c.show_summary && (hours.length || daily?.length)) parts.push(summaryHtml(ctx, hours, daily));
     if (c.show_details) parts.push(this._detailsHtml(stateObj));

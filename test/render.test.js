@@ -241,7 +241,7 @@ test("daily rows expand with details", () => {
 
 test("compact layout is complete and dense", async () => {
   const { compactBodyHtml, microChart } = await import("../src/compact.js");
-  const hours = Array.from({ length: 24 }, (_, i) =>
+  const hours = Array.from({ length: 26 }, (_, i) =>
     hour(i, { precipitation_probability: i > 6 && i < 10 ? 70 : 0, wind_speed: 12, humidity: 70 }),
   );
   const days = Array.from({ length: 7 }, (_, i) => ({
@@ -255,9 +255,16 @@ test("compact layout is complete and dense", async () => {
   assert.equal((html.match(/class="c-day[ "]/g) || []).length, 7);
   // Icons, temperatures and times share one grid; the high and low are dots on the curve.
   const chart = microChart(ctx, hours);
-  const lefts = (cls) => [...chart.split(`class="${cls}"`)[1].split("</div>")[0].matchAll(/<span style="left:([\d.]+)%/g)].map((m) => m[1]);
-  assert.ok(lefts("c-icons").length >= 5);
+  const lefts = (cls) => [...chart.split(`class="${cls}"`)[1].split("</div>")[0].matchAll(/<span style="left:(calc\([^;"]*\)|[\d.]+%)/g)].map((m) => m[1]);
+  // seven columns, like the seven days underneath: now, +4 h, … +24 h
+  assert.equal(lefts("c-icons").length, 7);
+  assert.equal(lefts("c-icons")[3], "calc((100% - 12px) / 7 * 3.5 + 6px)");
   assert.deepEqual(lefts("c-temps"), lefts("c-icons"));
   assert.deepEqual(lefts("c-times"), lefts("c-icons"));
   assert.equal((chart.match(/<i class="(hi|lo)"/g) || []).length, 2);
+  // 25 hours → exactly every 4 h; a short forecast still fills all seven columns
+  const times = [...chart.split('class="c-times"')[1].matchAll(/>([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(times.slice(0, 3), ["Now", "14", "18"]);
+  const short = microChart(ctx, hours.slice(0, 24));
+  assert.equal((short.split('class="c-times"')[1].match(/<span/g) || []).length, 7);
 });
