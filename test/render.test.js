@@ -268,3 +268,14 @@ test("compact layout is complete and dense", async () => {
   const short = microChart(ctx, hours.slice(0, 24));
   assert.equal((short.split('class="c-times"')[1].match(/<span/g) || []).length, 7);
 });
+
+test("compact band in the theme palette: no painted sky, scenery in theme tints, rain stays water blue", () => {
+  const model = (condition, theme) => ({ uid: "t", condition, recipe: sceneRecipe(condition), phase: "day", body: "sun", progress: 0.5, moonPhase: 0.3, southern: false, windKmh: 10, windFromWest: false, label: "x", band: true, theme });
+  const painted = renderScene(model("rainy", false));
+  const themed = renderScene(model("rainy", true));
+  assert.ok(painted.includes('fill="url(#t-sky)"'));
+  assert.ok(!themed.includes('fill="url(#t-sky)"'), "no sky rectangle");
+  for (const name of ["hill-back", "hill-mid", "hill-front", "tree", "house", "cloud"]) assert.ok(themed.includes(`var(--sk-${name})`), name);
+  assert.ok(themed.includes(encodeURIComponent("rgba(91,155,213,0.8)")), "rain in water blue");
+  assert.notEqual(sceneKey(model("rainy", false)), sceneKey(model("rainy", true)));
+});

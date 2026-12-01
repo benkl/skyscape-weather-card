@@ -9,7 +9,7 @@ import { arcPosition, inkText, renderScene, sceneKey } from "./scene.js";
 import { STYLES } from "./styles.js";
 import { celestialProgress, isDaylight, moonPhase, skyPhase, sunTimes } from "./sun.js";
 
-export const VERSION = "1.6.0";
+export const VERSION = "1.7.0";
 
 const FEATURE_DAILY = 1;
 const FEATURE_HOURLY = 2;
@@ -260,6 +260,8 @@ export class SkyscapeWeatherCard extends HTMLElement {
       label: esc(`${this._conditionLabel(stateObj, condition)}, ${formatTemperature(this._hass, stateObj.attributes.temperature)}`),
       // the compact header is a short strip with its own composition (scene.js BAND)
       band: this._compact && this._sceneHeight < 110,
+      // the compact header draws its weather on the card in theme colours (no painted sky)
+      theme: this._compact && this._sceneHeight < 110,
     };
   }
 

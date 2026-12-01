@@ -39,7 +39,7 @@
   with times, gust and UV peaks, "Tomorrow 5° warmer"), current details, an hourly forecast with four tabs, and
   daily rows you can expand. Everything adapts to the data your weather integration provides.
 
-- 🗜️ **Ultra-compact layout.** `layout: compact` fits the scene band, summary, current metrics, a 24-hour chart and 7 days into about 290 px.
+- 🗜️ **Ultra-compact layout.** `layout: compact` fits an animated header, summary, current metrics, a 24-hour chart and 7 days into about 290 px.
 - 🇩🇰 **Danish design.** Flat colours from a muted Nordic palette, single-silhouette shapes (merged cloud outlines, pines and round broadleaf trees, a falu-red house) and Swiss-style typography with tabular figures. Text switches automatically between ink and white so it stays readable on bright and dark skies.
 - 🌅 **Real sky lighting.** Dawn, day, dusk and night come from the actual sun position at your Home Assistant location. The sun and moon travel their arc in real time, and the moon shows its real phase.
 - 🌧️ **Calm motion.** Drifting clouds, layered rain, swaying snow, hail, lightning with sky flashes, fog banks and wind gusts. At night: twinkling stars, a shooting star and a warm window light.
@@ -81,7 +81,7 @@ probability or gusts, so the card shows amounts and wind speed instead.
 
 | Row | Shows |
 | --- | --- |
-| **Scene band** (56 px) | Temperature, condition, location, high/low, feels-like on a thin strip of the live scene |
+| **Header** (56 px) | Temperature, condition, location, high/low and feels-like, with the live weather drawn straight on the card in your theme's colours: clouds, ridge lines and the house as tints, the sun, rain and snow in colour. No painted sky, so it fits light, dark and glass themes. |
 | **Summary** | The two most important insights, e.g. "Rain likely from 3 PM (80 %) · High 21° at 3 PM, low 13° at 8 AM" |
 | **Metric strip** | Humidity, wind (arrow, speed, gusts, compass point), UV with level colour, pressure, sunrise–sunset |
 | **24-hour chart** | Temperature curve coloured by temperature, precipitation bars (chance or amount), icons and labels every few hours. High and low are marked. It fits the card width, so there's no scrolling. |
@@ -91,7 +91,7 @@ probability or gusts, so the card shows amounts and wind speed instead.
 type: custom:skyscape-weather-card
 entity: weather.forecast_home
 layout: compact
-# show_scene: false   # icon header instead of the scene band (288 px)
+# show_scene: false   # icon header instead of the animated one
 ```
 
 The `show_*` options also apply here, so you can drop rows you don't need.

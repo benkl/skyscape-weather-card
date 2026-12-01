@@ -171,6 +171,28 @@ export const STYLES = `${BENKL_CSS}
 
 /* ---------- Ultra-compact layout ---------- */
 .compact .body { padding: var(--bk-inset-dense-y) var(--bk-inset-dense-x); gap: var(--bk-space-2); }
+/* The compact header has no painted sky: the weather is drawn straight on the card in
+   tints of the theme's text colour (scene.js "theme palette"), so it belongs to the card in
+   light, dark and glass themes. Colour stays data: the sun, rain, snow and a lit window. */
+.scene.band {
+  color: var(--primary-text-color);
+  --sk-ink: var(--primary-text-color, #1c1f24);
+  --sk-hill-back: color-mix(in srgb, var(--sk-ink) 12%, transparent);   /* ridge lines */
+  --sk-hill-mid: color-mix(in srgb, var(--sk-ink) 18%, transparent);
+  --sk-hill-front: color-mix(in srgb, var(--sk-ink) 26%, transparent);
+  --sk-tree: color-mix(in srgb, var(--sk-ink) 18%, transparent);
+  --sk-house: color-mix(in srgb, var(--sk-ink) 24%, transparent);
+  --sk-cloud: color-mix(in srgb, var(--sk-ink) 16%, transparent);
+  --sk-cloud-back: color-mix(in srgb, var(--sk-ink) 9%, transparent);
+  --sk-moon: color-mix(in srgb, var(--sk-ink) 55%, transparent);
+  --sk-star: color-mix(in srgb, var(--sk-ink) 60%, transparent);
+  --sk-wind: color-mix(in srgb, var(--sk-ink) 35%, transparent);
+  --sk-fog: color-mix(in srgb, var(--sk-ink) 10%, transparent);
+  --sk-bolt: var(--bk-moderate);
+}
+.scene.band .l-flash { display: none; }
+.scene.band .overlay, .scene.band.ink .overlay { color: var(--primary-text-color); text-shadow: none; }
+.scene.band .place, .scene.band .ov-right .muted { color: var(--secondary-text-color); opacity: 1; }
 .scene.band .overlay { padding: var(--bk-inset-dense-y) var(--bk-inset-dense-x); align-items: center; }
 .scene.band .ov-left { display: flex; align-items: center; gap: var(--bk-space-2); min-width: 0; }
 .scene.band .temp { font-size: var(--bk-text-hero-s); margin: 0; }
