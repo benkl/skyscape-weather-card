@@ -9,7 +9,7 @@ import { arcPosition, inkText, renderScene, sceneKey } from "./scene.js";
 import { STYLES } from "./styles.js";
 import { celestialProgress, isDaylight, moonPhase, skyPhase, sunTimes } from "./sun.js";
 
-export const VERSION = "1.5.2";
+export const VERSION = "1.6.0";
 
 const FEATURE_DAILY = 1;
 const FEATURE_HOURLY = 2;
