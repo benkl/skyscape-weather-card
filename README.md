@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="128" height="128" alt="Skyscape Weather Card logo">
+</p>
+
 <h1 align="center">Skyscape Weather Card</h1>
 
 <p align="center">
